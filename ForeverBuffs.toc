@@ -1,0 +1,15 @@
+
+## Interface: 16001
+## Title: ForeverBuffs
+## Notes: World buff tracking, countdowns, alerts and player synchronization for WoW Forever.
+## Author: ckeller360
+## Version: 0.1.0
+## SavedVariables: ForeverBuffsDB
+
+Core.lua
+Config.lua
+Tracker.lua
+Sync.lua
+Alerts.lua
+UI.lua
+Minimap.lua
