@@ -12,6 +12,7 @@ Tracker.lua
 Sync.lua
 Alerts.lua
 LiveDetection.lua
+NPCDetection.lua
 UI.lua
 Minimap.lua
 Settings.lua
