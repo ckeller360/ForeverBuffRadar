@@ -2,17 +2,34 @@
 local FB = ForeverBuffs
 
 FB.UI = {
-    elapsed = 0,
     frame = nil,
+    elapsed = 0,
 }
 
-local GOLD = {1, 0.82, 0}
-local GREEN = {0.3, 1, 0.4}
-local RED = {1, 0.3, 0.3}
-local GRAY = {0.7, 0.7, 0.7}
+function FB:InitializeUISettings()
+    local defaults = {
+        uiOpacity = 0.50,
+        compactMode = true,
+        showPersonal = true,
+        showSource = true,
+        uiWidth = 250,
+        uiHeight = 165,
+    }
+
+    for key, value in pairs(defaults) do
+        if self.db[key] == nil then
+            self.db[key] = value
+        end
+    end
+
+    if not self.db.uiCustomizationInitialized then
+        self.db.scale = 0.80
+        self.db.uiCustomizationInitialized = true
+    end
+end
 
 local function CreateText(
-    parent, size, point, x, y
+    parent, size, x, y, r, g, b
 )
     local text = parent:CreateFontString(
         nil,
@@ -20,18 +37,33 @@ local function CreateText(
         "GameFontNormal"
     )
 
-    text:SetPoint(point, parent, point, x, y)
     text:SetFont(
         "Fonts\\FRIZQT__.TTF",
         size,
-        "OUTLINE"
+        ""
     )
+
+    text:SetPoint(
+        "TOPLEFT",
+        parent,
+        "TOPLEFT",
+        x,
+        y
+    )
+
+    text:SetTextColor(
+        r or 1,
+        g or 0.82,
+        b or 0
+    )
+
+    text:SetJustifyH("LEFT")
 
     return text
 end
 
 local function CreateButton(
-    parent, label, width, x, y, callback
+    parent, text, width, height
 )
     local button = CreateFrame(
         "Button",
@@ -40,20 +72,236 @@ local function CreateButton(
         "UIPanelButtonTemplate"
     )
 
-    button:SetWidth(width)
-    button:SetHeight(24)
-    button:SetPoint(
-        "BOTTOMLEFT",
-        parent,
-        "BOTTOMLEFT",
-        x,
-        y
-    )
-
-    button:SetText(label)
-    button:SetScript("OnClick", callback)
+    button:SetSize(width, height)
+    button:SetText(text)
 
     return button
+end
+
+function FB:SaveUIPosition()
+    local frame = self.UI.frame
+
+    if not frame then
+        return
+    end
+
+    local point, relativeTo,
+        relativePoint, x, y =
+        frame:GetPoint()
+
+    self.db.position = {
+        point = point or "CENTER",
+        relativePoint =
+            relativePoint or "CENTER",
+        x = x or 0,
+        y = y or 0,
+    }
+end
+
+function FB:ApplyUISettings()
+    local frame = self.UI.frame
+
+    if not frame then
+        return
+    end
+
+    local scale = tonumber(self.db.scale)
+        or 0.80
+
+    local opacity =
+        tonumber(self.db.uiOpacity)
+        or 0.50
+
+    scale = math.max(
+        0.50,
+        math.min(1.50, scale)
+    )
+
+    opacity = math.max(
+        0,
+        math.min(1, opacity)
+    )
+
+    frame:SetScale(scale)
+
+    frame.background:SetColorTexture(
+        0.025,
+        0.025,
+        0.025,
+        opacity
+    )
+
+    local compact = self.db.compactMode
+    local personal = self.db.showPersonal
+
+    local minimumHeight
+
+    if compact then
+        minimumHeight = personal
+            and 165 or 145
+    else
+        minimumHeight = personal
+            and 290 or 270
+    end
+
+    local minimumWidth = compact
+        and 250 or 320
+
+    local width = math.max(
+        minimumWidth,
+        tonumber(self.db.uiWidth)
+            or minimumWidth
+    )
+
+    local height = math.max(
+        minimumHeight,
+        tonumber(self.db.uiHeight)
+            or minimumHeight
+    )
+
+    frame:SetSize(width, height)
+
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(
+            minimumWidth,
+            minimumHeight,
+            600,
+            600
+        )
+
+    elseif frame.SetMinResize then
+        frame:SetMinResize(
+            minimumWidth,
+            minimumHeight
+        )
+    end
+
+    frame.title:SetText(
+        compact and "ForeverBuffs"
+            or "ForeverBuffs"
+    )
+
+    frame.buffName:SetText(
+        compact and "Dragonslayer"
+            or "Onyxia"
+    )
+
+    frame.cooldownLabel:SetShown(
+        not compact
+    )
+
+    frame.city:SetShown(
+        not compact
+    )
+
+    frame.lastDrop:SetShown(
+        not compact
+    )
+
+    frame.source:SetShown(
+        not compact
+        and self.db.showSource
+    )
+
+    frame.personal:SetShown(personal)
+
+    frame.syncButton:SetShown(
+        not compact
+    )
+
+    frame.lockButton:SetShown(
+        not compact
+    )
+
+    frame.testButton:SetShown(
+        not compact
+    )
+
+    frame.version:SetShown(
+        not compact
+    )
+
+    frame.resizeHandle:SetShown(
+        not self.db.locked
+    )
+
+    frame.lockButton:SetText(
+        self.db.locked
+            and "Unlock" or "Lock"
+    )
+
+    frame:EnableMouse(true)
+
+    frame.timer:ClearAllPoints()
+    frame.status:ClearAllPoints()
+    frame.personal:ClearAllPoints()
+
+    if compact then
+        frame.timer:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -65
+        )
+
+        frame.status:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -100
+        )
+
+        frame.personal:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -122
+        )
+
+    else
+        frame.timer:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -110
+        )
+
+        frame.status:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -148
+        )
+
+        frame.personal:SetPoint(
+            "TOPLEFT",
+            frame,
+            "TOPLEFT",
+            14,
+            -172
+        )
+    end
+
+    self:UpdateUI()
+end
+
+function FB:SetCompactMode(enabled)
+    self.db.compactMode = enabled
+
+    if enabled then
+        self.db.uiWidth = 250
+        self.db.uiHeight = 165
+    else
+        self.db.uiWidth = 320
+        self.db.uiHeight = 290
+    end
+
+    self:ApplyUISettings()
 end
 
 function FB:CreateUI()
@@ -61,223 +309,351 @@ function FB:CreateUI()
         return
     end
 
+    self:InitializeUISettings()
+
     local frame = CreateFrame(
         "Frame",
         "ForeverBuffsFrame",
         UIParent
     )
 
-    frame:SetWidth(320)
-    frame:SetHeight(315)
+    self.UI.frame = frame
+
+    frame:SetSize(250, 165)
     frame:SetFrameStrata("MEDIUM")
     frame:SetMovable(true)
-    frame:EnableMouse(true)
+    frame:SetResizable(true)
     frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
 
-    if frame.SetBackdrop then
-        frame:SetBackdrop({
-            bgFile =
-                "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile =
-                "Interface\\DialogFrame\\UI-DialogBox-Border",
-            tile = true,
-            tileSize = 32,
-            edgeSize = 24,
-            insets = {
-                left = 6,
-                right = 6,
-                top = 6,
-                bottom = 6,
-            },
-        })
-
-        frame:SetBackdropColor(0, 0, 0, 0.95)
-        frame:SetBackdropBorderColor(
-            0.65, 0.48, 0.2, 1
-        )
-    else
-        local background = frame:CreateTexture(
-            nil, "BACKGROUND"
-        )
-
-        background:SetAllPoints(frame)
-
-        if background.SetColorTexture then
-            background:SetColorTexture(
-                0.05, 0.05, 0.05, 0.95
-            )
-        else
-            background:SetTexture(
-                0.05, 0.05, 0.05, 0.95
-            )
-        end
-    end
-
-    local position = self.db.position
+    local position =
+        self.db.position or {}
 
     frame:SetPoint(
         position.point or "CENTER",
         UIParent,
-        position.point or "CENTER",
+        position.relativePoint
+            or position.point
+            or "CENTER",
         position.x or 0,
         position.y or 0
     )
 
-    frame:SetScale(self.db.scale or 1)
-
-    frame:RegisterForDrag("LeftButton")
-
-    frame:SetScript("OnDragStart", function()
-        if not FB.db.locked then
-            frame:StartMoving()
+    frame:SetScript(
+        "OnDragStart",
+        function(self)
+            if not FB.db.locked then
+                self:StartMoving()
+            end
         end
-    end)
-
-    frame:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-
-        local point, relativeTo, relativePoint,
-            x, y = frame:GetPoint()
-
-        FB.db.position = {
-            point = point,
-            x = x,
-            y = y,
-        }
-    end)
-
-    local title = CreateText(
-        frame, 18, "TOPLEFT", 16, -16
     )
 
-    title:SetText("ForeverBuffs")
-    title:SetTextColor(unpack(GOLD))
+    frame:SetScript(
+        "OnDragStop",
+        function(self)
+            self:StopMovingOrSizing()
+            FB:SaveUIPosition()
+        end
+    )
 
-    local close = CreateFrame(
+    frame.background =
+        frame:CreateTexture(
+            nil,
+            "BACKGROUND"
+        )
+
+    frame.background:SetAllPoints(frame)
+
+    frame.background:SetColorTexture(
+        0.025,
+        0.025,
+        0.025,
+        0.50
+    )
+
+    frame.title = CreateText(
+        frame, 16, 14, -12
+    )
+
+    frame.title:SetText("ForeverBuffs")
+
+    frame.closeButton = CreateFrame(
         "Button",
         nil,
         frame,
         "UIPanelCloseButton"
     )
 
-    close:SetPoint("TOPRIGHT", -4, -4)
-
-    close:SetScript("OnClick", function()
-        frame:Hide()
-        FB.db.uiHidden = true
-    end)
-
-    local icon = frame:CreateTexture(
-        nil, "ARTWORK"
+    frame.closeButton:SetPoint(
+        "TOPRIGHT",
+        frame,
+        "TOPRIGHT",
+        2,
+        2
     )
 
-    icon:SetWidth(42)
-    icon:SetHeight(42)
-    icon:SetPoint("TOPLEFT", 16, -48)
-    icon:SetTexture(FB.Buffs.onyxia.icon)
-
-    self.UI.buffName = CreateText(
-        frame, 15, "TOPLEFT", 68, -48
+    frame.closeButton:SetScript(
+        "OnClick",
+        function()
+            FB.db.uiHidden = true
+            frame:Hide()
+        end
     )
 
-    self.UI.buffName:SetText("Onyxia")
-
-    self.UI.buffDescription = CreateText(
-        frame, 10, "TOPLEFT", 68, -67
+    frame.settingsButton = CreateButton(
+        frame, "*", 25, 22
     )
 
-    self.UI.buffDescription:SetText(
-        "Rallying Cry of the Dragonslayer"
+    frame.settingsButton:SetPoint(
+        "TOPRIGHT",
+        frame,
+        "TOPRIGHT",
+        -30,
+        -6
     )
 
-    self.UI.city = CreateText(
-        frame, 11, "TOPLEFT", 68, -82
+    frame.settingsButton:SetScript(
+        "OnClick",
+        function()
+            if FB.ToggleSettings then
+                FB:ToggleSettings()
+            end
+        end
     )
 
-    self.UI.city:SetText(
-        (self.faction or "Unknown")
-        .. " - "
-        .. (self:GetBuffCity("onyxia") or "Unknown")
+    frame.settingsButton:SetScript(
+        "OnEnter",
+        function(self)
+            GameTooltip:SetOwner(
+                self,
+                "ANCHOR_RIGHT"
+            )
+
+            GameTooltip:SetText(
+                "ForeverBuffs Settings"
+            )
+
+            GameTooltip:Show()
+        end
     )
 
-    local cooldownLabel = CreateText(
-        frame, 12, "TOPLEFT", 16, -108
+    frame.settingsButton:SetScript(
+        "OnLeave",
+        function()
+            GameTooltip:Hide()
+        end
     )
 
-    cooldownLabel:SetText("Estimated cooldown")
+    frame.buffIcon =
+        frame:CreateTexture(
+            nil,
+            "ARTWORK"
+        )
 
-    self.UI.cooldown = CreateText(
-        frame, 26, "TOPLEFT", 16, -128
+    frame.buffIcon:SetSize(28, 28)
+
+    frame.buffIcon:SetPoint(
+        "TOPLEFT",
+        frame,
+        "TOPLEFT",
+        14,
+        -34
     )
 
-    self.UI.cooldown:SetText("--:--:--")
-
-    local bar = CreateFrame(
-        "StatusBar", nil, frame
+    frame.buffIcon:SetTexture(
+        self.Buffs.onyxia.icon
     )
 
-    bar:SetWidth(288)
-    bar:SetHeight(10)
-    bar:SetPoint("TOPLEFT", 16, -164)
-
-    bar:SetStatusBarTexture(
-        "Interface\\TargetingFrame\\UI-StatusBar"
+    frame.buffName = CreateText(
+        frame, 14, 50, -40
     )
 
-    bar:SetStatusBarColor(0.75, 0.55, 0.15)
-    bar:SetMinMaxValues(0, 1)
-    bar:SetValue(0)
-
-    self.UI.bar = bar
-
-    self.UI.status = CreateText(
-        frame, 12, "TOPLEFT", 16, -182
+    frame.city = CreateText(
+        frame, 11, 50, -59
     )
 
-    self.UI.personal = CreateText(
-        frame, 12, "TOPLEFT", 16, -207
+    frame.cooldownLabel = CreateText(
+        frame, 12, 14, -88
     )
 
-    self.UI.lastDrop = CreateText(
-        frame, 11, "TOPLEFT", 16, -227
+    frame.cooldownLabel:SetText(
+        "Estimated cooldown"
     )
 
-    self.UI.source = CreateText(
-        frame, 11, "TOPLEFT", 16, -245
+    frame.timer = CreateText(
+        frame,
+        27,
+        14,
+        -65,
+        1, 1, 1
     )
 
-    CreateButton(
-        frame, "Sync", 90, 16, 28,
+    frame.status = CreateText(
+        frame,
+        11,
+        14,
+        -100,
+        0.75, 0.75, 0.75
+    )
+
+    frame.personal = CreateText(
+        frame,
+        12,
+        14,
+        -122,
+        0.3, 1, 0.3
+    )
+
+    frame.lastDrop = CreateText(
+        frame, 11, 14, -195
+    )
+
+    frame.source = CreateText(
+        frame, 11, 14, -214
+    )
+
+    frame.syncButton = CreateButton(
+        frame, "Sync", 85, 22
+    )
+
+    frame.syncButton:SetPoint(
+        "BOTTOMLEFT",
+        frame,
+        "BOTTOMLEFT",
+        14,
+        28
+    )
+
+    frame.syncButton:SetScript(
+        "OnClick",
         function()
             FB:RequestSync()
         end
     )
 
-    self.UI.lockButton = CreateButton(
-        frame, "Lock", 90, 115, 28,
+    frame.lockButton = CreateButton(
+        frame, "Lock", 85, 22
+    )
+
+    frame.lockButton:SetPoint(
+        "LEFT",
+        frame.syncButton,
+        "RIGHT",
+        8,
+        0
+    )
+
+    frame.lockButton:SetScript(
+        "OnClick",
         function()
-            FB.db.locked = not FB.db.locked
-            FB:UpdateUI()
+            FB.db.locked =
+                not FB.db.locked
+
+            FB:ApplyUISettings()
         end
     )
 
-    CreateButton(
-        frame, "Test Alert", 90, 214, 28,
+    frame.testButton = CreateButton(
+        frame, "Test Alert", 85, 22
+    )
+
+    frame.testButton:SetPoint(
+        "LEFT",
+        frame.lockButton,
+        "RIGHT",
+        8,
+        0
+    )
+
+    frame.testButton:SetScript(
+        "OnClick",
         function()
-            FB:TestAlert()
+            if FB.TestAlert then
+                FB:TestAlert()
+            end
         end
     )
 
-    local version = CreateText(
-        frame, 10, "BOTTOMLEFT", 16, 12
+    frame.version =
+        frame:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontNormalSmall"
+        )
+
+    frame.version:SetPoint(
+        "BOTTOMLEFT",
+        frame,
+        "BOTTOMLEFT",
+        14,
+        8
     )
 
-    version:SetText("ForeverBuffs v" .. FB.version)
-    version:SetTextColor(unpack(GRAY))
+    frame.version:SetText(
+        "ForeverBuffs v"
+        .. tostring(self.version)
+    )
 
-    self.UI.frame = frame
+    frame.version:SetTextColor(
+        0.65, 0.65, 0.65
+    )
 
-    self:UpdateUI()
+    frame.resizeHandle = CreateFrame(
+        "Button",
+        nil,
+        frame
+    )
+
+    frame.resizeHandle:SetSize(16, 16)
+
+    frame.resizeHandle:SetPoint(
+        "BOTTOMRIGHT",
+        frame,
+        "BOTTOMRIGHT",
+        -2,
+        2
+    )
+
+    frame.resizeHandle:SetNormalTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"
+    )
+
+    frame.resizeHandle:SetHighlightTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"
+    )
+
+    frame.resizeHandle:SetPushedTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down"
+    )
+
+    frame.resizeHandle:SetScript(
+        "OnMouseDown",
+        function()
+            if not FB.db.locked then
+                frame:StartSizing(
+                    "BOTTOMRIGHT"
+                )
+            end
+        end
+    )
+
+    frame.resizeHandle:SetScript(
+        "OnMouseUp",
+        function()
+            frame:StopMovingOrSizing()
+
+            FB.db.uiWidth =
+                frame:GetWidth()
+
+            FB.db.uiHeight =
+                frame:GetHeight()
+
+            FB:SaveUIPosition()
+        end
+    )
+
+    self:ApplyUISettings()
 
     if self.db.uiHidden then
         frame:Hide()
@@ -287,106 +663,147 @@ function FB:CreateUI()
 end
 
 function FB:UpdateUI()
-    if not self.initialized
-        or not self.UI.frame then
+    local frame = self.UI.frame
+
+    if not frame
+        or not self.initialized then
         return
     end
 
     local buffKey = "onyxia"
+
     local remaining =
         self:GetCooldownRemaining(buffKey)
-
-    local timer = self:GetTimer(buffKey)
-    local cooldown = self:GetCooldown(buffKey)
-
-    if remaining == nil then
-        self.UI.cooldown:SetText("--:--:--")
-        self.UI.cooldown:SetTextColor(unpack(GRAY))
-
-        self.UI.status:SetText(
-            "WAITING FOR DROP DATA"
-        )
-
-        self.UI.status:SetTextColor(unpack(GRAY))
-        self.UI.bar:SetValue(0)
-
-    elseif remaining <= 0 then
-        self.UI.cooldown:SetText("00:00:00")
-        self.UI.cooldown:SetTextColor(unpack(GREEN))
-
-        self.UI.status:SetText(
-            "ESTIMATED READY - AWAITING TURN-IN"
-        )
-
-        self.UI.status:SetTextColor(unpack(GREEN))
-        self.UI.bar:SetValue(0)
-
-    else
-        self.UI.cooldown:SetText(
-            self:FormatTime(remaining)
-        )
-
-        self.UI.cooldown:SetTextColor(unpack(GOLD))
-        self.UI.status:SetText("ON COOLDOWN")
-        self.UI.status:SetTextColor(unpack(GOLD))
-
-        self.UI.bar:SetValue(
-            math.min(
-                1,
-                remaining / math.max(1, cooldown)
-            )
-        )
-    end
 
     local personal =
         self:GetPersonalRemaining(buffKey)
 
-    if personal and personal > 0 then
-        self.UI.personal:SetText(
-            "Personal buff: "
+    local timer =
+        self:GetTimer(buffKey)
+
+    local incoming =
+        self.GetIncomingBroadcast
+        and self:GetIncomingBroadcast(buffKey)
+
+    local localIncoming =
+        self.GetIncomingRemaining
+        and self:GetIncomingRemaining(buffKey)
+
+    frame.city:SetText(
+        (self.faction or "Unknown")
+        .. " - "
+        .. (
+            self:GetBuffCity(buffKey)
+            or "Capital city"
+        )
+    )
+
+    if incoming
+        or (
+            type(localIncoming) == "number"
+            and localIncoming > 0
+        ) then
+
+        frame.timer:SetText("INCOMING")
+
+        frame.timer:SetTextColor(
+            1, 0.82, 0
+        )
+
+        frame.status:SetText(
+            "Possible incoming world buff"
+        )
+
+    elseif remaining == nil then
+        frame.timer:SetText("--:--:--")
+
+        frame.timer:SetTextColor(
+            0.75, 0.75, 0.75
+        )
+
+        frame.status:SetText(
+            "Waiting for drop data"
+        )
+
+    elseif remaining <= 0 then
+        frame.timer:SetText("READY")
+
+        frame.timer:SetTextColor(
+            0.3, 1, 0.3
+        )
+
+        frame.status:SetText(
+            "Estimated ready - awaiting drop"
+        )
+
+    else
+        frame.timer:SetText(
+            self:FormatTime(remaining)
+        )
+
+        frame.timer:SetTextColor(
+            1, 1, 1
+        )
+
+        frame.status:SetText(
+            "Estimated cooldown"
+        )
+    end
+
+    if personal then
+        frame.personal:SetText(
+            "Personal: "
             .. self:FormatTime(personal)
         )
 
-        self.UI.personal:SetTextColor(unpack(GREEN))
+        frame.personal:SetTextColor(
+            0.3, 1, 0.3
+        )
 
     elseif self.Tracker.personal[buffKey] then
-        self.UI.personal:SetText(
-            "Personal buff: Active (time unknown)"
+        frame.personal:SetText(
+            "Personal: Active"
         )
 
-        self.UI.personal:SetTextColor(unpack(GREEN))
+        frame.personal:SetTextColor(
+            0.3, 1, 0.3
+        )
 
     else
-        self.UI.personal:SetText(
-            "Personal buff: Not active"
+        frame.personal:SetText(
+            "Personal: Not active"
         )
 
-        self.UI.personal:SetTextColor(unpack(GRAY))
+        frame.personal:SetTextColor(
+            0.65, 0.65, 0.65
+        )
     end
 
     if timer and timer.lastDrop then
-        self.UI.lastDrop:SetText(
+        frame.lastDrop:SetText(
             "Last drop: "
-            .. date("%m/%d %I:%M %p", timer.lastDrop)
+            .. date(
+                "%m/%d %H:%M",
+                timer.lastDrop
+            )
         )
 
-        self.UI.source:SetText(
+        frame.source:SetText(
             "Source: "
-            .. tostring(timer.source or "Unknown")
+            .. tostring(
+                timer.source or "Unknown"
+            )
         )
+
     else
-        self.UI.lastDrop:SetText(
+        frame.lastDrop:SetText(
             "Last drop: Unknown"
         )
 
-        self.UI.source:SetText(
+        frame.source:SetText(
             "Source: Waiting for data"
         )
     end
-
-    self.UI.lockButton:SetText(
-        self.db.locked and "Unlock" or "Lock"
-    )
 end
 
 function FB:ToggleUI()
@@ -395,38 +812,118 @@ function FB:ToggleUI()
         return
     end
 
-    if self.UI.frame:IsShown() then
-        self.UI.frame:Hide()
+    local frame = self.UI.frame
+
+    if frame:IsShown() then
+        frame:Hide()
         self.db.uiHidden = true
     else
-        self.UI.frame:Show()
+        frame:Show()
         self.db.uiHidden = false
-        self:UpdateUI()
+        self:ApplyUISettings()
     end
 end
+
+SLASH_FOREVERBUFFSUI1 = "/fbui"
+
+SlashCmdList["FOREVERBUFFSUI"] =
+    function(msg)
+        if not FB.initialized then
+            return
+        end
+
+        msg = string.lower(msg or "")
+
+        if msg == "compact" then
+            FB:SetCompactMode(true)
+
+        elseif msg == "full" then
+            FB:SetCompactMode(false)
+
+        elseif msg == "lock" then
+            FB.db.locked = true
+            FB:ApplyUISettings()
+
+        elseif msg == "unlock" then
+            FB.db.locked = false
+            FB:ApplyUISettings()
+
+        elseif msg == "hide" then
+            FB.db.uiHidden = true
+            FB.UI.frame:Hide()
+
+        elseif msg == "show" then
+            FB.db.uiHidden = false
+            FB.UI.frame:Show()
+
+        elseif msg == "reset" then
+            FB.db.scale = 0.80
+            FB.db.uiOpacity = 0.50
+            FB.db.compactMode = true
+            FB.db.showPersonal = true
+            FB.db.showSource = true
+            FB.db.uiWidth = 250
+            FB.db.uiHeight = 165
+            FB.db.locked = false
+
+            FB.UI.frame:ClearAllPoints()
+
+            FB.UI.frame:SetPoint(
+                "CENTER",
+                UIParent,
+                "CENTER",
+                0,
+                0
+            )
+
+            FB:SaveUIPosition()
+            FB:ApplyUISettings()
+
+            FB:Print(
+                "Interface defaults restored."
+            )
+
+        else
+            FB:Print("/fbui compact")
+            FB:Print("/fbui full")
+            FB:Print("/fbui lock")
+            FB:Print("/fbui unlock")
+            FB:Print("/fbui hide")
+            FB:Print("/fbui show")
+            FB:Print("/fbui reset")
+        end
+    end
 
 local frame = CreateFrame("Frame")
 
 frame:RegisterEvent("PLAYER_LOGIN")
 
-frame:SetScript("OnEvent", function()
-    if FB.initialized then
-        FB:CreateUI()
+frame:SetScript(
+    "OnEvent",
+    function()
+        if FB.initialized then
+            FB:CreateUI()
+        end
     end
-end)
+)
 
-frame:SetScript("OnUpdate", function(self, elapsed)
-    if not FB.initialized
-        or not FB.UI.frame
-        or not FB.UI.frame:IsShown() then
-        return
+frame:SetScript(
+    "OnUpdate",
+    function(self, elapsed)
+        if not FB.initialized
+            or not FB.UI.frame
+            or not FB.UI.frame:IsShown() then
+
+            return
+        end
+
+        FB.UI.elapsed =
+            FB.UI.elapsed + (elapsed or 0)
+
+        if FB.UI.elapsed >= 1 then
+            FB.UI.elapsed = 0
+            FB:UpdateUI()
+        end
     end
+)
 
-    FB.UI.elapsed =
-        FB.UI.elapsed + (elapsed or 0)
-
-    if FB.UI.elapsed >= 1 then
-        FB.UI.elapsed = 0
-        FB:UpdateUI()
-    end
-end)
