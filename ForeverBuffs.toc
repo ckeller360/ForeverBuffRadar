@@ -1,7 +1,7 @@
 
 ## Interface: 16001
 ## Title: ForeverBuffs
-## Notes: World buff tracking, countdowns, alerts and player synchronization for WoW Forever.
+## Notes: Live world buff tracking and faction-wide notifications for WoW Forever.
 ## Author: ckeller360
 ## Version: 0.1.0
 ## SavedVariables: ForeverBuffsDB
@@ -14,6 +14,12 @@ Alerts.lua
 LiveDetection.lua
 NPCDetection.lua
 Network.lua
+Layers.lua
+Verification.lua
+History.lua
+Calibration.lua
+Broadcast.lua
 UI.lua
 Minimap.lua
 Settings.lua
+Compatibility.lua
