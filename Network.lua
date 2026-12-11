@@ -8,11 +8,19 @@ FB.Network = {
     elapsed = 0,
     sent = 0,
     received = 0,
+    testsSent = 0,
+    testsReceived = 0,
     lastSent = 0,
     lastReceived = {},
     lastRequest = 0,
+    lastJoinAttempt = 0,
+    joinAttempts = 0,
     retryInterval = 30,
+    loginDelay = 5,
+    readyAt = 0,
     marker = "FB1:",
+    lastError = nil,
+    debug = false,
 }
 
 function FB:InitializeNetwork()
@@ -20,215 +28,470 @@ function FB:InitializeNetwork()
         self.db.networkEnabled = false
     end
 
-    if self.db.networkEnabled then
-        self:JoinNetwork()
+    self.db.networkReports =
+        self.db.networkReports or {}
+
+    self.Network.readyAt =
+        GetTime() + self.Network.loginDelay
+
+    self:UpdateNetworkStatus()
+end
+
+function FB:NetworkDebug(message)
+    if self.Network.debug then
+        self:Print(
+            "Network debug: "
+            .. tostring(message)
+        )
     end
 end
 
+function FB:UpdateNetworkStatus()
+    local network = self.Network
+
+    if not self.db.networkEnabled then
+        network.connected = false
+        network.channelID = nil
+        return false
+    end
+
+    if type(GetChannelName) ~= "function" then
+        network.lastError =
+            "GetChannelName unavailable"
+
+        return false
+    end
+
+    local success, channelID =
+        pcall(
+            GetChannelName,
+            network.channelName
+        )
+
+    if success
+        and type(channelID) == "number"
+        and channelID > 0 then
+
+        network.channelID = channelID
+        network.connected = true
+        network.lastError = nil
+
+        return true
+    end
+
+    network.channelID = nil
+    network.connected = false
+
+    return false
+end
+
 function FB:JoinNetwork()
-    if not self.db.enabled
-        or not self.db.syncEnabled
+    local network = self.Network
+
+    if not self.initialized
         or not self.db.networkEnabled then
 
         return false
     end
 
-    if not GetChannelName then
-        return false
-    end
-
-    local id = GetChannelName(
-        self.Network.channelName
-    )
-
-    if type(id) == "number" and id > 0 then
-        self.Network.channelID = id
-        self.Network.connected = true
+    if self:UpdateNetworkStatus() then
         return true
     end
 
-    if JoinTemporaryChannel then
-        pcall(
-            JoinTemporaryChannel,
-            self.Network.channelName
+    if GetTime() < network.readyAt then
+        return false
+    end
+
+    network.lastJoinAttempt = GetTime()
+
+    network.joinAttempts =
+        network.joinAttempts + 1
+
+    local success, result
+
+    -- Prefer the persistent channel API.
+
+    if type(JoinChannelByName) == "function" then
+        success, result = pcall(
+            JoinChannelByName,
+            network.channelName
         )
 
-    elseif JoinChannelByName then
-        pcall(
-            JoinChannelByName,
-            self.Network.channelName
+        self:NetworkDebug(
+            "JoinChannelByName attempted."
         )
+
+    elseif type(JoinPermanentChannel)
+        == "function" then
+
+        success, result = pcall(
+            JoinPermanentChannel,
+            network.channelName
+        )
+
+        self:NetworkDebug(
+            "JoinPermanentChannel attempted."
+        )
+
+    elseif type(JoinTemporaryChannel)
+        == "function" then
+
+        success, result = pcall(
+            JoinTemporaryChannel,
+            network.channelName
+        )
+
+        self:NetworkDebug(
+            "JoinTemporaryChannel attempted."
+        )
+
+    else
+        network.lastError =
+            "No supported channel join API"
+
+        return false
     end
+
+    if not success then
+        network.lastError =
+            tostring(result)
+
+        self:NetworkDebug(
+            network.lastError
+        )
+
+        return false
+    end
+
+    -- Joining can complete asynchronously.
+
+    if self:UpdateNetworkStatus() then
+        return true
+    end
+
+    network.lastError =
+        "Waiting for channel confirmation"
 
     return false
 end
 
 function FB:LeaveNetwork()
-    if LeaveChannelByName then
+    local network = self.Network
+
+    if type(LeaveChannelByName)
+        == "function" then
+
         pcall(
             LeaveChannelByName,
-            self.Network.channelName
+            network.channelName
         )
     end
 
-    self.Network.channelID = nil
-    self.Network.connected = false
-end
+    network.connected = false
+    network.channelID = nil
+    network.lastError = nil
 
-function FB:UpdateNetworkStatus()
-    if not self.db.enabled
-        or not self.db.syncEnabled
-        or not self.db.networkEnabled then
-
-        if self.Network.connected then
-            self:LeaveNetwork()
-        end
-
-        return
-    end
-
-    if not GetChannelName then
-        return
-    end
-
-    local id = GetChannelName(
-        self.Network.channelName
-    )
-
-    if type(id) == "number" and id > 0 then
-        self.Network.channelID = id
-        self.Network.connected = true
-    else
-        self.Network.channelID = nil
-        self.Network.connected = false
-
-        self:JoinNetwork()
-    end
+    return true
 end
 
 function FB:SendNetworkMessage(message)
+    local network = self.Network
+
     if not self.initialized
         or not self.db.enabled
-        or not self.db.syncEnabled
         or not self.db.networkEnabled
-        or not self.Network.connected then
+        or not self.db.syncEnabled then
 
         return false
     end
 
-    if not SendChatMessage then
+    if not self:UpdateNetworkStatus() then
+        network.lastError =
+            "Network disconnected"
+
         return false
     end
 
     if type(message) ~= "string"
-        or string.len(message) > 180 then
+        or message == "" then
 
         return false
     end
 
-    local now = self:GetCurrentTime()
+    if #message > 240 then
+        network.lastError =
+            "Message exceeds size limit"
 
-    if now - self.Network.lastSent < 10 then
         return false
     end
 
-    local payload =
-        self.Network.marker .. message
+    local now = GetTime()
 
-    local success = pcall(
+    if network.sent > 0
+        and now - network.lastSent < 10 then
+
+        network.lastError =
+            "Message rate limited"
+
+        return false
+    end
+
+    if string.sub(
+        message,
+        1,
+        #network.marker
+    ) ~= network.marker then
+
+        message =
+            network.marker .. message
+    end
+
+    if type(SendChatMessage)
+        ~= "function" then
+
+        network.lastError =
+            "SendChatMessage unavailable"
+
+        return false
+    end
+
+    local success, result = pcall(
         SendChatMessage,
-        payload,
+        message,
         "CHANNEL",
         nil,
-        self.Network.channelID
+        network.channelID
     )
 
-    if success then
-        self.Network.lastSent = now
+    if not success then
+        network.lastError =
+            tostring(result)
 
-        self.Network.sent =
-            self.Network.sent + 1
+        return false
+    end
+
+    network.sent = network.sent + 1
+    network.lastSent = now
+    network.lastError = nil
+
+    return true
+end
+
+function FB:BroadcastNetworkTimer(buffKey)
+    if not self.db.networkEnabled then
+        return false
+    end
+
+    local timer = self:GetTimer(buffKey)
+
+    if not timer
+        or not timer.lastDrop
+        or timer.source ~= "Local" then
+
+        return false
+    end
+
+    local message = table.concat({
+        "TIMER",
+        "1",
+        buffKey,
+        tostring(timer.lastDrop),
+        self.faction or "Unknown",
+    }, "|")
+
+    return self:SendNetworkMessage(
+        message
+    )
+end
+
+local function SplitMessage(message)
+    local fields = {}
+
+    for field in string.gmatch(
+        message,
+        "([^|]+)"
+    ) do
+        fields[#fields + 1] = field
+    end
+
+    return fields
+end
+
+function FB:SendNetworkTest()
+    local network = self.Network
+
+    local message = table.concat({
+        "TEST",
+        "1",
+        tostring(time()),
+        self.faction or "Unknown",
+    }, "|")
+
+    if self:SendNetworkMessage(message) then
+        network.testsSent =
+            network.testsSent + 1
+
+        self:Print(
+            "Network test submitted."
+        )
+
+        self:Print(
+            "Waiting for another player "
+            .. "to confirm receipt."
+        )
 
         return true
     end
 
+    self:Print(
+        "Network test failed: "
+        .. tostring(
+            network.lastError or
+            "Network unavailable"
+        )
+    )
+
     return false
 end
 
-function FB:BroadcastNetworkTimer(buffKey)
-    local timer = self:GetTimer(buffKey)
-
-    if not timer or timer.source ~= "Local" then
-        return false
-    end
-
-    local message =
-        self:BuildTimerMessage(buffKey)
-
-    if not message then
-        return false
-    end
-
-    return self:SendNetworkMessage(message)
-end
-
 function FB:HandleNetworkMessage(
-    message, sender, channelID
+    message,
+    sender,
+    channelID
 )
+    local network = self.Network
+
     if not self.initialized
         or not self.db.enabled
-        or not self.db.syncEnabled
         or not self.db.networkEnabled
-        or not self.Network.connected then
+        or not self.db.syncEnabled then
 
         return
     end
 
+    if not self:UpdateNetworkStatus() then
+        return
+    end
+
     if tonumber(channelID)
-        ~= self.Network.channelID then
+        ~= network.channelID then
 
         return
     end
 
     if type(message) ~= "string"
         or type(sender) ~= "string"
-        or sender == self.player
-        or string.len(message) > 200 then
+        or #message > 255 then
 
         return
     end
 
-    local marker = self.Network.marker
-
     if string.sub(
-        message, 1, string.len(marker)
-    ) ~= marker then
+        message,
+        1,
+        #network.marker
+    ) ~= network.marker then
+
+        return
+    end
+
+    local senderName =
+        string.match(sender, "^[^-]+")
+        or sender
+
+    local playerName = UnitName("player")
+
+    if playerName
+        and string.lower(senderName)
+        == string.lower(playerName) then
 
         return
     end
 
     local payload = string.sub(
-        message, string.len(marker) + 1
+        message,
+        #network.marker + 1
     )
 
-    local command, version, buffKey,
-        timestamp, faction = string.match(
-            payload,
-            "^([^|]+)|(%d+)|([^|]+)|(%d+)|([^|]+)$"
-        )
+    local fields = SplitMessage(payload)
 
-    if command ~= "TIMER"
-        or tonumber(version)
-            ~= self.Config.protocolVersion
-        or not self.Buffs[buffKey]
-        or faction ~= self.faction then
+    local messageType = fields[1]
+    local version = fields[2]
+
+    if version ~= "1" then
+        return
+    end
+
+    -- Test packets never create buff timers.
+
+    if messageType == "TEST" then
+        if #fields ~= 4 then
+            return
+        end
+
+        local timestamp =
+            tonumber(fields[3])
+
+        local faction = fields[4]
+
+        if faction ~= self.faction then
+            return
+        end
+
+        if not timestamp
+            or math.abs(
+                time() - timestamp
+            ) > 120 then
+
+            return
+        end
+
+        local key =
+            string.lower(sender)
+            .. ":TEST"
+
+        local previous =
+            network.lastReceived[key]
+
+        if previous
+            and GetTime() - previous < 10 then
+
+            return
+        end
+
+        network.lastReceived[key] =
+            GetTime()
+
+        network.testsReceived =
+            network.testsReceived + 1
+
+        self:Print(
+            "NETWORK TEST RECEIVED from "
+            .. sender
+        )
 
         return
     end
 
-    timestamp = tonumber(timestamp)
+    if messageType ~= "TIMER"
+        or #fields ~= 5 then
 
-    local now = self:GetCurrentTime()
+        return
+    end
+
+    local buffKey = fields[3]
+    local timestamp = tonumber(fields[4])
+    local faction = fields[5]
+
+    if faction ~= self.faction then
+        return
+    end
+
+    if not self:GetBuffConfig(buffKey) then
+        return
+    end
+
+    local now = time()
 
     if not timestamp
         or timestamp > now
@@ -237,21 +500,29 @@ function FB:HandleNetworkMessage(
         return
     end
 
-    local last =
-        self.Network.lastReceived[sender]
+    local key =
+        string.lower(sender)
+        .. ":TIMER"
 
-    if last and now - last < 10 then
+    local previous =
+        network.lastReceived[key]
+
+    if previous
+        and GetTime() - previous < 10 then
+
         return
     end
 
-    self.Network.lastReceived[sender] = now
+    network.lastReceived[key] =
+        GetTime()
+
+    network.received =
+        network.received + 1
 
     self.db.networkReports =
         self.db.networkReports or {}
 
-    local reports = self.db.networkReports
-
-    reports[#reports + 1] = {
+    local report = {
         buff = buffKey,
         timestamp = timestamp,
         sender = sender,
@@ -260,62 +531,125 @@ function FB:HandleNetworkMessage(
         verified = false,
     }
 
-    while #reports > 250 do
-        table.remove(reports, 1)
-    end
+    table.insert(
+        self.db.networkReports,
+        report
+    )
 
-    self.Network.received =
-        self.Network.received + 1
-
-    if self.OnNetworkReport then
-        self:OnNetworkReport(
-            buffKey,
-            timestamp,
-            sender
+    while #self.db.networkReports > 250 do
+        table.remove(
+            self.db.networkReports,
+            1
         )
     end
+
+    if self.OnNetworkReport then
+        self:OnNetworkReport(report)
+    end
+
+    self:NetworkDebug(
+        "Timer report received from "
+        .. sender
+    )
 end
 
 function FB:ShowNetworkStatus()
+    local network = self.Network
+
+    self:UpdateNetworkStatus()
+
+    local status
+
+    if not self.db.networkEnabled then
+        status = "Disabled"
+
+    elseif network.connected then
+        status = "Channel joined"
+
+    else
+        status = "Disconnected"
+    end
+
     self:Print(
-        "Realm network: "
-        .. (self.Network.connected
-            and "Channel joined"
-            or "Disconnected")
+        "Realm network: " .. status
     )
 
     self:Print(
-        "Channel: " .. self.Network.channelName
+        "Channel: " .. network.channelName
+    )
+
+    self:Print(
+        "Channel ID: "
+        .. tostring(
+            network.channelID or "None"
+        )
+    )
+
+    self:Print(
+        "Join attempts: "
+        .. network.joinAttempts
     )
 
     self:Print(
         "Messages submitted: "
-        .. self.Network.sent
+        .. network.sent
     )
 
     self:Print(
         "Reports received: "
-        .. self.Network.received
+        .. network.received
     )
+
+    self:Print(
+        "Tests submitted: "
+        .. network.testsSent
+    )
+
+    self:Print(
+        "Tests received: "
+        .. network.testsReceived
+    )
+
+    if network.lastError then
+        self:Print(
+            "Last issue: "
+            .. network.lastError
+        )
+    end
 end
 
-local originalRecorded = FB.OnBuffRecorded
+-- Preserve integration with other modules.
+
+local previousOnBuffRecorded =
+    FB.OnBuffRecorded
 
 function FB:OnBuffRecorded(
-    buffKey, timestamp, source
+    buffKey,
+    timestamp,
+    source,
+    ...
 )
-    if originalRecorded then
-        originalRecorded(
-            self, buffKey, timestamp, source
+    if previousOnBuffRecorded then
+        previousOnBuffRecorded(
+            self,
+            buffKey,
+            timestamp,
+            source,
+            ...
         )
     end
 
-    if source == "Local" then
-        self:BroadcastNetworkTimer(buffKey)
+    if source == "Local"
+        and self.db.networkEnabled then
+
+        self:BroadcastNetworkTimer(
+            buffKey
+        )
     end
 end
 
-SLASH_FOREVERBUFFSNETWORK1 = "/fbnetwork"
+SLASH_FOREVERBUFFSNETWORK1 =
+    "/fbnetwork"
 
 SlashCmdList["FOREVERBUFFSNETWORK"] =
     function(msg)
@@ -325,29 +659,81 @@ SlashCmdList["FOREVERBUFFSNETWORK"] =
 
         msg = string.lower(msg or "")
 
+        msg = string.match(
+            msg,
+            "^%s*(.-)%s*$"
+        )
+
         if msg == "on" then
             FB.db.networkEnabled = true
+
+            FB.Network.readyAt = GetTime()
+
             FB:JoinNetwork()
 
             FB:Print(
-                "Experimental realm network enabled."
+                "Experimental realm "
+                .. "network enabled."
             )
 
         elseif msg == "off" then
             FB.db.networkEnabled = false
+
             FB:LeaveNetwork()
 
-            FB:Print("Realm network disabled.")
+            FB:Print(
+                "Realm network disabled."
+            )
 
         elseif msg == "status" then
             FB:ShowNetworkStatus()
 
+        elseif msg == "test" then
+            FB:SendNetworkTest()
+
+        elseif msg == "reconnect" then
+            if not FB.db.networkEnabled then
+                FB:Print(
+                    "Enable the network first."
+                )
+
+                return
+            end
+
+            FB.Network.readyAt = GetTime()
+
+            FB:JoinNetwork()
+
+            FB:Print(
+                "Connection check requested."
+            )
+
+        elseif msg == "debug" then
+            FB.Network.debug =
+                not FB.Network.debug
+
+            FB:Print(
+                "Network debug: "
+                .. (
+                    FB.Network.debug
+                    and "Enabled"
+                    or "Disabled"
+                )
+            )
+
         elseif msg == "broadcast" then
-            if FB:BroadcastNetworkTimer("onyxia") then
-                FB:Print("Timer submitted to channel.")
+            if FB:BroadcastNetworkTimer(
+                "onyxia"
+            ) then
+
+                FB:Print(
+                    "Timer report submitted."
+                )
+
             else
                 FB:Print(
-                    "Unable to broadcast local timer."
+                    "No eligible local timer "
+                    .. "or network unavailable."
                 )
             end
 
@@ -355,6 +741,9 @@ SlashCmdList["FOREVERBUFFSNETWORK"] =
             FB:Print("/fbnetwork on")
             FB:Print("/fbnetwork off")
             FB:Print("/fbnetwork status")
+            FB:Print("/fbnetwork test")
+            FB:Print("/fbnetwork reconnect")
+            FB:Print("/fbnetwork debug")
             FB:Print("/fbnetwork broadcast")
         end
     end
@@ -362,44 +751,92 @@ SlashCmdList["FOREVERBUFFSNETWORK"] =
 local frame = CreateFrame("Frame")
 
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("CHAT_MSG_CHANNEL")
+frame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
 
-pcall(function()
-    frame:RegisterEvent("CHAT_MSG_CHANNEL")
-end)
+frame:SetScript(
+    "OnEvent",
+    function(self, event, ...)
+        if not FB.initialized then
+            return
+        end
 
-frame:SetScript("OnEvent", function(self, event, ...)
-    if not FB.initialized then
-        return
+        if event == "PLAYER_LOGIN" then
+            FB:InitializeNetwork()
+
+        elseif event == "PLAYER_ENTERING_WORLD" then
+            FB.Network.readyAt =
+                GetTime() + 5
+
+        elseif event == "CHAT_MSG_CHANNEL" then
+            local message = select(1, ...)
+            local sender = select(2, ...)
+            local channelID = select(8, ...)
+
+            FB:HandleNetworkMessage(
+                message,
+                sender,
+                channelID
+            )
+
+        elseif event == "CHAT_MSG_CHANNEL_NOTICE" then
+            FB:UpdateNetworkStatus()
+        end
     end
+)
 
-    if event == "PLAYER_LOGIN" then
-        FB:InitializeNetwork()
+frame:SetScript(
+    "OnUpdate",
+    function(self, elapsed)
+        if not FB.initialized
+            or not FB.db.networkEnabled then
 
-    elseif event == "CHAT_MSG_CHANNEL" then
-        local message, sender, language,
-            channelString, target, flags,
-            zoneChannelID, channelID = ...
+            return
+        end
 
-        FB:HandleNetworkMessage(
-            message,
-            sender,
-            channelID
-        )
+        local network = FB.Network
+
+        network.elapsed =
+            network.elapsed + elapsed
+
+        if network.elapsed < 2 then
+            return
+        end
+
+        network.elapsed = 0
+
+        if GetTime() < network.readyAt then
+            return
+        end
+
+        local wasConnected =
+            network.connected
+
+        local connected =
+            FB:UpdateNetworkStatus()
+
+        if connected then
+            if not wasConnected then
+                FB:Print(
+                    "Realm network connected."
+                )
+            end
+
+        elseif network.joinAttempts == 0
+            or GetTime()
+                - network.lastJoinAttempt
+                >= network.retryInterval then
+
+            FB:JoinNetwork()
+        end
+
+        for key, timestamp in pairs(
+            network.lastReceived
+        ) do
+            if GetTime() - timestamp > 300 then
+                network.lastReceived[key] = nil
+            end
+        end
     end
-end)
-
-frame:SetScript("OnUpdate", function(self, elapsed)
-    if not FB.initialized then
-        return
-    end
-
-    FB.Network.elapsed =
-        FB.Network.elapsed + (elapsed or 0)
-
-    if FB.Network.elapsed
-        >= FB.Network.retryInterval then
-
-        FB.Network.elapsed = 0
-        FB:UpdateNetworkStatus()
-    end
-end)
+)
