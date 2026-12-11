@@ -6,6 +6,7 @@ FB.Tracker = {
     observed = {},
     elapsed = 0,
     firstScan = true,
+    lastAnnouncement = 0,
 }
 
 function FB:GetCurrentTime()
@@ -17,17 +18,16 @@ function FB:GetTimer(buffKey)
         return nil
     end
 
+    self.db.timers = self.db.timers or {}
+
     return self.db.timers[buffKey]
 end
 
 function FB:RecordBuffDrop(buffKey, timestamp, source)
-    if not self.initialized then
-        return false
-    end
+    if not self.initialized
+        or not self.db.enabled
+        or not self.Buffs[buffKey] then
 
-    local config = self:GetBuffConfig(buffKey)
-
-    if not config then
         return false
     end
 
@@ -39,14 +39,16 @@ function FB:RecordBuffDrop(buffKey, timestamp, source)
 
     local now = self:GetCurrentTime()
 
-    if timestamp > now + 10 or timestamp <= 0 then
+    if timestamp <= 0 or timestamp > now + 5 then
         return false
     end
 
-    local existing = self:GetTimer(buffKey)
+    self.db.timers = self.db.timers or {}
 
-    if existing and existing.lastDrop then
-        if timestamp <= existing.lastDrop + 60 then
+    local previous = self.db.timers[buffKey]
+
+    if previous and previous.lastDrop then
+        if timestamp <= previous.lastDrop + 60 then
             return false
         end
     end
@@ -55,20 +57,25 @@ function FB:RecordBuffDrop(buffKey, timestamp, source)
         lastDrop = timestamp,
         source = source or "Unknown",
         faction = self.faction,
+        identityVerified = false,
     }
 
-    if self.db.chatAlerts then
-        self:Print(
-            config.name .. " buff drop recorded!"
+    if self.OnBuffRecorded then
+        self:OnBuffRecorded(
+            buffKey,
+            timestamp,
+            source or "Unknown"
         )
     end
 
-    if self.OnBuffRecorded then
-        self:OnBuffRecorded(buffKey, timestamp, source)
+    if source == "Local"
+        and self.BroadcastTimer then
+
+        self:BroadcastTimer(buffKey, timestamp)
     end
 
-    if source == "Local" and self.BroadcastTimer then
-        self:BroadcastTimer(buffKey)
+    if self.UpdateUI then
+        self:UpdateUI()
     end
 
     return true
@@ -81,8 +88,13 @@ function FB:GetCooldownRemaining(buffKey)
         return nil
     end
 
-    local expires = timer.lastDrop
-        + self:GetCooldown(buffKey)
+    local cooldown = self:GetCooldown(buffKey)
+
+    if not cooldown then
+        return nil
+    end
+
+    local expires = timer.lastDrop + cooldown
 
     return math.max(
         0,
@@ -103,15 +115,17 @@ function FB:GetPersonalRemaining(buffKey)
     )
 end
 
-
 function FB:ScanPersonalBuffs()
     if not self.initialized
         or not self.db.enabled then
+
         return
     end
 
     if not C_UnitAuras
-        or not C_UnitAuras.GetAuraDataByIndex then
+        or type(C_UnitAuras.GetAuraDataByIndex)
+            ~= "function" then
+
         return
     end
 
@@ -120,7 +134,9 @@ function FB:ScanPersonalBuffs()
     for index = 1, 255 do
         local aura =
             C_UnitAuras.GetAuraDataByIndex(
-                "player", index, "HELPFUL"
+                "player",
+                index,
+                "HELPFUL"
             )
 
         if not aura then
@@ -133,7 +149,7 @@ function FB:ScanPersonalBuffs()
 
                 found[buffKey] = true
 
-                local expires
+                local expires = nil
 
                 if type(aura.expirationTime) == "number"
                     and aura.expirationTime > GetTime() then
@@ -144,6 +160,10 @@ function FB:ScanPersonalBuffs()
                 self.Tracker.personal[buffKey] = {
                     active = true,
                     expires = expires,
+                    name = aura.name,
+                    spellID = aura.spellId,
+                    duration = aura.duration,
+                    icon = aura.icon,
                 }
             end
         end
@@ -158,36 +178,31 @@ function FB:ScanPersonalBuffs()
     self.Tracker.observed = found
     self.Tracker.firstScan = false
 end
-```
-
-### After pasting
-
-1. Commit changes.
-2. Download the updated `Tracker.lua`.
-3. Replace the installed `Tracker.lua`.
-4. Run `/reload`.
-5. Run `/fbdiag`.
-
-**Commit message:** `Restore ScanPersonalBuffs with modern aura support`
-
-This should resolve the missing function error. We'll still need to test personal buff tracking in-game.
-
-Leave `Compatibility.lua` and the TOC alone. Neither needs changing.
 
 function FB:CheckAnnouncement(message)
     if not self.initialized
         or not self.db.enabled
         or type(message) ~= "string" then
+
         return
     end
 
     message = string.lower(message)
 
     for buffKey, config in pairs(self.Buffs) do
-        for _, phrase in ipairs(
-            config.detection.candidatePhrases
-        ) do
-            if string.find(message, phrase, 1, true) then
+        local detection = config.detection
+
+        local phrases = detection
+            and detection.candidatePhrases
+            or {}
+
+        for _, phrase in ipairs(phrases) do
+            if string.find(
+                message,
+                string.lower(phrase),
+                1,
+                true
+            ) then
 
                 local now = self:GetCurrentTime()
                 local last = self.Tracker.lastAnnouncement
@@ -197,7 +212,8 @@ function FB:CheckAnnouncement(message)
 
                     if self.db.chatAlerts then
                         self:Print(
-                            "Possible " .. config.name
+                            "Possible "
+                            .. config.name
                             .. " buff announcement detected!"
                         )
                     end
@@ -214,10 +230,13 @@ function FB:CheckAnnouncement(message)
 end
 
 function FB:ShowStatus()
+    self:ScanPersonalBuffs()
+
     self:Print("World buff status:")
 
     for _, buffKey in ipairs(self.BuffOrder) do
         local config = self:GetBuffConfig(buffKey)
+
         local remaining =
             self:GetCooldownRemaining(buffKey)
 
@@ -253,7 +272,9 @@ function FB:ShowStatus()
             )
 
         else
-            self:Print("Personal buff: Not active.")
+            self:Print(
+                "Personal buff: Not active."
+            )
         end
     end
 end
@@ -261,6 +282,7 @@ end
 local frame = CreateFrame("Frame")
 
 local events = {
+    "PLAYER_LOGIN",
     "PLAYER_ENTERING_WORLD",
     "UNIT_AURA",
     "CHAT_MSG_MONSTER_YELL",
@@ -269,45 +291,61 @@ local events = {
 }
 
 for _, eventName in ipairs(events) do
-    pcall(function()
-        frame:RegisterEvent(eventName)
-    end)
+    frame:RegisterEvent(eventName)
 end
 
-frame:SetScript("OnEvent", function(self, event, ...)
-    if not FB.initialized then
-        return
-    end
-
-    local value = ...
-
-    if event == "PLAYER_ENTERING_WORLD" then
-        FB.Tracker.firstScan = true
-        FB:ScanPersonalBuffs()
-
-    elseif event == "UNIT_AURA" then
-        if value == "player" then
-            FB:ScanPersonalBuffs()
+frame:SetScript(
+    "OnEvent",
+    function(self, event, ...)
+        if not FB.initialized then
+            return
         end
 
-    elseif event == "CHAT_MSG_MONSTER_YELL"
-        or event == "CHAT_MSG_MONSTER_SAY"
-        or event == "CHAT_MSG_SYSTEM" then
+        if event == "PLAYER_LOGIN"
+            or event == "PLAYER_ENTERING_WORLD" then
 
-        FB:CheckAnnouncement(value)
+            FB.Tracker.firstScan = true
+            FB:ScanPersonalBuffs()
+
+        elseif event == "UNIT_AURA" then
+            local unit = ...
+
+            if unit == "player" then
+                FB:ScanPersonalBuffs()
+            end
+
+        elseif event == "CHAT_MSG_MONSTER_YELL"
+            or event == "CHAT_MSG_MONSTER_SAY"
+            or event == "CHAT_MSG_SYSTEM" then
+
+            local message = ...
+
+            FB:CheckAnnouncement(message)
+        end
     end
-end)
+)
 
-frame:SetScript("OnUpdate", function(self, elapsed)
-    if not FB.initialized then
-        return
+frame:SetScript(
+    "OnUpdate",
+    function(self, elapsed)
+        if not FB.initialized
+            or not FB.db.enabled then
+
+            return
+        end
+
+        FB.Tracker.elapsed =
+            FB.Tracker.elapsed + (elapsed or 0)
+
+        local interval =
+            FB.Config
+            and FB.Config.updateInterval
+            or 1
+
+        if FB.Tracker.elapsed >= interval then
+            FB.Tracker.elapsed = 0
+
+            FB:ScanPersonalBuffs()
+        end
     end
-
-    FB.Tracker.elapsed =
-        FB.Tracker.elapsed + (elapsed or 0)
-
-    if FB.Tracker.elapsed >= FB.Config.updateInterval then
-        FB.Tracker.elapsed = 0
-        FB:ScanPersonalBuffs()
-    end
-end)
+)
