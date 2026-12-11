@@ -41,7 +41,7 @@ Thanks for supporting the project!
 ## Beta testing
 Run `/fbdiag`, test alerts in settings, toggle the addon off/on, reload, check minimap and settings, and test network reception with a second independent player outside the capital. Record actual NPC announcements and aura timing. Do not treat a submitted network message as proof of delivery. Alliance rules, actual cooldowns and layer behavior remain unverified on the live server.
 
-MIT license; see LICENSE.
+All Rights Reserved. Free to download, install and use for personal gameplay; see LICENSE. Previously distributed MIT-licensed versions retain their original permissions.
 
 ## World buff cast bar
 
