@@ -11,5 +11,7 @@ Config.lua
 Tracker.lua
 Sync.lua
 Alerts.lua
+LiveDetection.lua
 UI.lua
 Minimap.lua
+Settings.lua
