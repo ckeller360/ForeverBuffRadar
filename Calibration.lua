@@ -214,7 +214,7 @@ function FB:ApplyCalibration(buffKey)
     self.db.cooldowns =
         self.db.cooldowns or {}
 
-    self.db.cooldowns[buffKey] =
+    self:GetCooldownOverrides()[buffKey] =
         result.estimatedCooldown
 
     result.appliedAt =
@@ -250,8 +250,7 @@ function FB:ResetCalibration(buffKey)
     self.db.cooldowns =
         self.db.cooldowns or {}
 
-    self.db.cooldowns[buffKey] =
-        self.Buffs[buffKey].cooldown
+    self:GetCooldownOverrides()[buffKey] = nil
 
     self:Print(
         "Calibration reset to configured default."

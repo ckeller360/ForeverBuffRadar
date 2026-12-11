@@ -77,7 +77,7 @@ function FB:RequiresCommunitySetup()
 end
 
 function FB:StartCommunityCapture(buffKey)
-    if not self:IsCommunityAvailable() then
+    if not self:IsCommunityAvailable() or not self.db.enabled then
         return false
     end
 
@@ -97,6 +97,7 @@ function FB:StartCommunityCapture(buffKey)
         started = self:GetCurrentTime(),
         messages = {},
         auras = {},
+        previousAuras = self:ScanCommunityAuras(),
     }
 
     self:Print(
@@ -118,7 +119,7 @@ function FB:CaptureCommunityNPC(
     local capture =
         self.Community.capture
 
-    if not capture then
+    if not capture or not self.db.enabled then
         return
     end
 
@@ -193,7 +194,7 @@ function FB:CaptureCommunityAuras()
     local capture =
         self.Community.capture
 
-    if not capture then
+    if not capture or not self.db.enabled then
         return
     end
 
@@ -507,7 +508,7 @@ function FB:ProcessCommunityNPC(
                         verified = true,
                         stage = "incoming",
                         zone = GetRealZoneText(),
-                        allowBroadcast = true,
+                        allowBroadcast = false,
 
                         ruleID =
                             "community_" .. buffKey,
@@ -608,9 +609,7 @@ function FB:ValidateCommunityDrops()
                         )
 
                         self:Print(
-                            "Future matching "
-                            .. "announcements can "
-                            .. "broadcast automatically."
+                            "Future matching announcements are local-only until server rules are reviewed."
                         )
                     end
                 end

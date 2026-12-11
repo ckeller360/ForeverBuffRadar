@@ -3,7 +3,7 @@
 ## Title: ForeverBuffs
 ## Notes: Live world buff tracking and faction-wide notifications for WoW Forever.
 ## Author: ckeller360
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: ForeverBuffsDB
 
 Core.lua
@@ -19,7 +19,9 @@ Verification.lua
 History.lua
 Calibration.lua
 Broadcast.lua
+CommunitySetup.lua
 UI.lua
 Minimap.lua
 Settings.lua
+CastBar.lua
 Compatibility.lua

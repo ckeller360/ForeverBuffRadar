@@ -308,7 +308,8 @@ function FB:RecordBuffDrop(
         )
     end
 
-    if self.db.syncEnabled
+    if not (self.faction == "Alliance" and self.GetCommunityRule and self:GetCommunityRule(buffKey))
+        and self.db.syncEnabled
         and self.db.broadcastEnabled ~= false
         and self.BroadcastTimer then
 

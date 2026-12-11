@@ -29,6 +29,10 @@ FB.Compatibility = {
         "UpdateUI",
         "ToggleUI",
         "ToggleSettings",
+        "OpenCommunitySetup",
+        "GetDisplayTimer",
+        "GetDisplayCooldownRemaining",
+        "GetLatestRemoteReport",
     },
 }
 
@@ -148,6 +152,10 @@ function FB:CheckDatabase()
 
     local requiredTables = {
         "timers",
+        "scopedTimers",
+        "syncReports",
+        "communityRules",
+        "communityAuras",
         "cooldowns",
         "position",
         "dropHistory",

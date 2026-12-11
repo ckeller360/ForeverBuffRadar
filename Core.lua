@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffs"
-FB.version = "0.1.0"
+FB.version = "0.1.1"
 FB.initialized = false
 
 FB.defaults = {
@@ -13,6 +13,12 @@ FB.defaults = {
     -- General
     enabled = true,
     locked = false,
+
+    castBarEnabled = true,
+    castBarLocked = false,
+    castBarScale = 1,
+    castBarX = 0,
+    castBarY = 160,
 
     -- Appearance
     scale = 0.80,
@@ -350,14 +356,7 @@ end
 function FB:SetEnabled(enabled)
     enabled = enabled == true
 
-    if self.ApplySetting then
-        self:ApplySetting(
-            "enabled",
-            enabled
-        )
-    else
-        self.db.enabled = enabled
-    end
+    self.db.enabled = enabled
 
     if not enabled then
         if self.Network then

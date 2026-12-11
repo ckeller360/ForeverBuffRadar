@@ -40,7 +40,11 @@ function FB:InitializeSettings()
 
     for key, value in pairs(defaults) do
         if self.db[key] == nil then
-            self.db[key] = value
+            if key == "enabled" then
+        self:SetEnabled(value)
+        return
+    end
+    self.db[key] = value
         end
     end
 
@@ -89,9 +93,17 @@ function FB:ApplySetting(key, value)
             end
         end
 
+    elseif key == "syncEnabled" then
+        if value and self.db.networkEnabled then
+            self:JoinNetwork()
+        elseif not value then
+            self:LeaveNetwork()
+            self.Broadcast.queue = {}
+        end
     elseif key == "broadcastEnabled" then
         if not value and self.Broadcast then
             self.Broadcast.queue = {}
+            self.Network.queue = {}
         end
 
     elseif key == "enabled" then
@@ -471,7 +483,7 @@ function FB:RefreshSettings()
         self.Settings.cooldownInputs
     ) do
         local cooldown =
-            self:GetCooldown(buffKey)
+            self:GetCooldownOverrides()[buffKey]
 
         if cooldown then
             input:SetText(
@@ -545,18 +557,18 @@ function FB:SaveSettings()
         pending
     ) do
         local previous =
-            self.db.cooldowns[buffKey]
+            self:GetCooldownOverrides()[buffKey]
 
         if value == false then
-            self.db.cooldowns[buffKey] =
+            self:GetCooldownOverrides()[buffKey] =
                 nil
         else
-            self.db.cooldowns[buffKey] =
+            self:GetCooldownOverrides()[buffKey] =
                 value
         end
 
         if previous ~=
-            self.db.cooldowns[buffKey]
+            self:GetCooldownOverrides()[buffKey]
             and self.ResetBuffAlerts then
 
             self:ResetBuffAlerts(buffKey)
@@ -845,6 +857,8 @@ function FB:CreateSettings()
 
     heading("Appearance")
 
+    checkbox("castBarEnabled", "Show world buff cast bar")
+
     checkbox(
         "compactMode",
         "Compact mode"
@@ -1058,8 +1072,8 @@ function FB:CreateSettings()
         12,
         y,
         function()
-            if FB.ShowBroadcastStatus then
-                FB:ShowBroadcastStatus()
+            if FB.ShowNetworkStatus then
+                FB:ShowNetworkStatus()
             end
         end
     )

@@ -483,7 +483,8 @@ function FB:HandleIncomingBroadcast(
                 self:GetBuffCity(buffKey)
                 or "the capital"
             )
-            .. "! (Player report)"
+            .. "! (Player report)",
+            "incoming:" .. buffKey
         )
     end
 

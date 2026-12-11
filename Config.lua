@@ -392,6 +392,13 @@ function FB:GetBuffDuration(buffKey)
     return buff.duration
 end
 
+function FB:GetCooldownOverrides()
+    self.db.scopedCooldowns = self.db.scopedCooldowns or {}
+    local scope = self:GetTrackerScope()
+    self.db.scopedCooldowns[scope] = self.db.scopedCooldowns[scope] or {}
+    return self.db.scopedCooldowns[scope]
+end
+
 function FB:GetCooldown(buffKey)
     local buff =
         self:GetBuffConfig(buffKey)
@@ -404,7 +411,7 @@ function FB:GetCooldown(buffKey)
         and self.db.cooldowns then
 
         local custom = tonumber(
-            self.db.cooldowns[buffKey]
+            self:GetCooldownOverrides()[buffKey]
         )
 
         if custom and custom > 0 then

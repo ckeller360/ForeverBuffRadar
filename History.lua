@@ -69,11 +69,8 @@ function FB:GetHistoricalIntervals(
             previous.layer == current.layer
 
         local layerAllowed =
-            not self.db.layerTrackingEnabled
-            or (
-                previous.layerVerified == true
-                and current.layerVerified == true
-            )
+            previous.layerVerified == true
+            and current.layerVerified == true
 
         if sameLayer
             and layerAllowed

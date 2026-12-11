@@ -214,6 +214,8 @@ function FB:SendToNetwork(message)
 end
 
 function FB:BuildTimerMessage(buffKey)
+    if self.faction == "Alliance" and self.GetCommunityRule and self:GetCommunityRule(buffKey) then return nil end
+
     if not self:IsBuffAvailable(buffKey) then
         return nil
     end

@@ -66,50 +66,17 @@ function FB:ShowMinimapTooltip()
 
     GameTooltip:AddLine(" ")
 
-    local remaining =
-        self:GetCooldownRemaining("onyxia")
-
-    if remaining == nil then
-        GameTooltip:AddLine(
-            "Onyxia: Waiting for data",
-            0.7, 0.7, 0.7
-        )
-
-    elseif remaining <= 0 then
-        GameTooltip:AddLine(
-            "Onyxia: Estimated ready",
-            0.3, 1, 0.4
-        )
-
-    else
-        GameTooltip:AddLine(
-            "Onyxia: "
-                .. self:FormatTime(remaining),
-            1, 0.82, 0
-        )
-    end
-
-    local personal =
-        self:GetPersonalRemaining("onyxia")
-
-    if personal and personal > 0 then
-        GameTooltip:AddLine(
-            "Personal buff: "
-                .. self:FormatTime(personal),
-            0.3, 1, 0.4
-        )
-
-    elseif self.Tracker.personal.onyxia then
-        GameTooltip:AddLine(
-            "Personal buff: Active",
-            0.3, 1, 0.4
-        )
-
-    else
-        GameTooltip:AddLine(
-            "Personal buff: Not active",
-            0.7, 0.7, 0.7
-        )
+    for _, buffKey in ipairs(self:GetAvailableBuffs()) do
+        GameTooltip:AddLine(self:GetBuffName(buffKey) .. ": " .. self:GetLiveStateLabel(buffKey), 1, 0.82, 0)
+        local remaining = self:GetDisplayCooldownRemaining(buffKey)
+        if remaining and remaining > 0 then
+            GameTooltip:AddLine("Estimated: " .. self:FormatTime(remaining), 0.8, 0.8, 0.8)
+        end
+        GameTooltip:AddLine(self:GetTimerConfidence(buffKey), 0.7, 0.7, 0.7)
+        local personal = self:GetPersonalRemaining(buffKey)
+        if personal and personal > 0 then
+            GameTooltip:AddLine("Personal: " .. self:FormatTime(personal), 0.3, 1, 0.4)
+        end
     end
 
     GameTooltip:AddLine(" ")

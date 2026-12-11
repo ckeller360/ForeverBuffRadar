@@ -417,7 +417,8 @@ function FB:GetTimerConfidence(buffKey)
     local announcement =
         self:GetLiveAnnouncement(buffKey)
 
-    if announcement then
+    local state = self:GetLiveState(buffKey)
+    if announcement and (state == "incoming" or state == "release") then
         if announcement.verified then
             return "Locally validated announcement"
         end

@@ -84,6 +84,7 @@ end
 function FB:JoinNetwork()
     if not self.initialized
         or not self.db.networkEnabled
+        or not self.db.syncEnabled
         or not self.db.enabled then
 
         return false
@@ -230,6 +231,14 @@ function FB:TransmitNetworkMessage(message)
         return false
     end
 
+    local kind, stamp = message:match("^(%u+)|%d+|[^|]+|(%d+)|")
+    if kind == "TIMER" or kind == "INCOMING" then
+        local age = now - tonumber(stamp)
+        if self.db.broadcastEnabled == false or age < 0
+            or age > (kind == "INCOMING" and 90 or 120) then
+            return false
+        end
+    end
     local encoded =
         self:EncodeNetworkMessage(message)
 
@@ -294,6 +303,7 @@ function FB:QueueNetworkMessage(message)
     local now =
         self:GetCurrentTime()
 
+    local stamp = tonumber(message:match("^TIMER|%d+|[^|]+|(%d+)|"))
     local priority =
         self:GetNetworkPriority(message)
 
@@ -317,7 +327,7 @@ function FB:QueueNetworkMessage(message)
             message = message,
             priority = priority,
             created = now,
-            expires = now + 120,
+            expires = (stamp or now) + 120,
         }
     )
 
@@ -335,6 +345,10 @@ function FB:SendNetworkMessage(message)
 end
 
 function FB:ProcessNetworkQueue()
+    if self.db.broadcastEnabled == false then
+        self.Network.queue = {}
+        return
+    end
     local now =
         self:GetCurrentTime()
 
@@ -410,7 +424,8 @@ function FB:BroadcastNetworkTimer(
     buffKey,
     timestamp
 )
-    if not self:CanUseNetwork()
+    if (self.faction == "Alliance" and self.GetCommunityRule and self:GetCommunityRule(buffKey))
+        or not self:CanUseNetwork()
         or self.db.broadcastEnabled == false
         or not self:IsBuffAvailable(buffKey) then
 
