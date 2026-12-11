@@ -37,19 +37,10 @@ function FB:InitializeUISettings()
             self.db[key] = value
         end
     end
-
-    if not self.db.multiBuffUIInitialized then
-        self.db.uiWidth = 280
-        self.db.uiHeight = 220
-
-        self.db.multiBuffUIInitialized =
-            true
-    end
 end
 
 function FB:SaveUIPosition()
-    local frame =
-        self.UI.frame
+    local frame = self.UI.frame
 
     if not frame then
         return
@@ -60,18 +51,15 @@ function FB:SaveUIPosition()
 
     self.db.position = {
         point = point or "CENTER",
-
         relativePoint =
             relativePoint or "CENTER",
-
         x = x or 0,
         y = y or 0,
     }
 end
 
 function FB:RestoreUIPosition()
-    local frame =
-        self.UI.frame
+    local frame = self.UI.frame
 
     if not frame then
         return
@@ -93,17 +81,59 @@ function FB:RestoreUIPosition()
     )
 end
 
-function FB:CreateUIBuffRow(buffKey)
-    local parent =
-        self.UI.frame
+local function CreateText(
+    parent,
+    template
+)
+    local text =
+        parent:CreateFontString(
+            nil,
+            "OVERLAY",
+            template
+        )
 
+    text:SetJustifyH("LEFT")
+
+    return text
+end
+
+local function CreateButton(
+    parent,
+    text,
+    width,
+    callback
+)
+    local button =
+        CreateFrame(
+            "Button",
+            nil,
+            parent,
+            "UIPanelButtonTemplate"
+        )
+
+    button:SetSize(width, 22)
+    button:SetText(text)
+
+    button:SetScript(
+        "OnClick",
+        callback
+    )
+
+    return button
+end
+
+function FB:CreateUIBuffRow(buffKey)
     local config =
         self:GetBuffConfig(buffKey)
 
     local row =
-        CreateFrame("Frame", nil, parent)
+        CreateFrame(
+            "Frame",
+            nil,
+            self.UI.frame
+        )
 
-    row:SetHeight(80)
+    row.buffKey = buffKey
 
     row.background =
         row:CreateTexture(
@@ -114,10 +144,7 @@ function FB:CreateUIBuffRow(buffKey)
     row.background:SetAllPoints()
 
     row.background:SetColorTexture(
-        0.12,
-        0.12,
-        0.12,
-        0.35
+        0.12, 0.12, 0.12, 0.35
     )
 
     row.icon =
@@ -136,156 +163,64 @@ function FB:CreateUIBuffRow(buffKey)
         -8
     )
 
-    row.icon:SetTexture(
-        config.icon
-    )
+    row.icon:SetTexture(config.icon)
 
     row.name =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            row,
             "GameFontNormal"
         )
-
-    row.name:SetPoint(
-        "TOPLEFT",
-        row.icon,
-        "TOPRIGHT",
-        8,
-        0
-    )
-
-    row.name:SetPoint(
-        "RIGHT",
-        row,
-        "RIGHT",
-        -8,
-        0
-    )
-
-    row.name:SetJustifyH("LEFT")
 
     row.name:SetText(
         config.shortName
         or config.name
     )
 
+    local color =
+        config.color
+        or {r = 1, g = 1, b = 1}
+
     row.name:SetTextColor(
-        config.color.r,
-        config.color.g,
-        config.color.b
+        color.r,
+        color.g,
+        color.b
     )
 
     row.timer =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            row,
             "GameFontNormalLarge"
         )
 
-    row.timer:SetPoint(
-        "TOPLEFT",
-        row.name,
-        "BOTTOMLEFT",
-        0,
-        -3
-    )
-
-    row.timer:SetText("--:--:--")
-
     row.status =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            row,
             "GameFontHighlightSmall"
         )
-
-    row.status:SetPoint(
-        "TOPLEFT",
-        row.timer,
-        "BOTTOMLEFT",
-        0,
-        -3
-    )
-
-    row.status:SetText(
-        "Waiting for data"
-    )
 
     row.personal =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            row,
             "GameFontHighlightSmall"
         )
 
-    row.personal:SetPoint(
-        "TOPLEFT",
-        row.status,
-        "BOTTOMLEFT",
-        0,
-        -4
-    )
-
-    row.personal:SetTextColor(
-        0.35,
-        0.85,
-        1
-    )
-
-    row.personal:SetText(
-        "Personal: Not active"
-    )
-
     row.source =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
-            "GameFontDisableSmall"
+        CreateText(
+            row,
+            "GameFontHighlightSmall"
         )
-
-    row.source:SetPoint(
-        "TOPLEFT",
-        row.personal,
-        "BOTTOMLEFT",
-        0,
-        -4
-    )
-
-    row.source:SetPoint(
-        "RIGHT",
-        row,
-        "RIGHT",
-        -8,
-        0
-    )
-
-    row.source:SetJustifyH("LEFT")
-
-    row.source:SetText(
-        "Source: Unknown"
-    )
 
     row.lastDrop =
-        row:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            row,
             "GameFontDisableSmall"
         )
 
-    row.lastDrop:SetPoint(
-        "TOPLEFT",
-        row.source,
-        "BOTTOMLEFT",
-        0,
-        -3
-    )
-
-    row.lastDrop:SetText(
-        "Last drop: Unknown"
-    )
-
-    row.buffKey = buffKey
+    row.confidence =
+        CreateText(
+            row,
+            "GameFontDisableSmall"
+        )
 
     row:EnableMouse(true)
 
@@ -311,48 +246,95 @@ function FB:CreateUIBuffRow(buffKey)
                     FB:GetBuffCity(buffKey)
                     or "Unknown"
                 ),
-                1,
-                1,
-                1
+                1, 1, 1
             )
 
-            local cooldown =
-                FB:GetCooldown(buffKey)
-
-            if cooldown then
-                GameTooltip:AddLine(
-                    "Estimated cooldown: "
-                    .. FB:FormatTime(cooldown),
-                    0.8,
-                    0.8,
-                    0.8
-                )
-            else
-                GameTooltip:AddLine(
-                    "Cooldown not configured",
-                    0.8,
-                    0.8,
-                    0.8
-                )
-            end
+            GameTooltip:AddLine(
+                FB:GetLiveStateLabel(buffKey),
+                1, 0.82, 0.25,
+                true
+            )
 
             GameTooltip:AddLine(
                 "Confidence: "
                 .. FB:GetTimerConfidence(
                     buffKey
                 ),
-                0.8,
-                0.8,
-                0.8
+                0.8, 0.8, 0.8,
+                true
+            )
+
+            local announcement =
+                FB:GetLiveAnnouncement(
+                    buffKey
+                )
+
+            local timer =
+                FB:GetDisplayTimer(buffKey)
+
+            if announcement then
+                GameTooltip:AddLine(
+                    "Announcement source: "
+                    .. tostring(
+                        announcement.source
+                        or "Unknown"
+                    ),
+                    0.8, 0.8, 0.8,
+                    true
+                )
+
+                if announcement.sender then
+                    GameTooltip:AddLine(
+                        "Sender: "
+                        .. announcement.sender,
+                        0.8, 0.8, 0.8
+                    )
+                end
+            end
+
+            if timer then
+                GameTooltip:AddLine(
+                    "Timer source: "
+                    .. tostring(timer.source),
+                    0.8, 0.8, 0.8,
+                    true
+                )
+            end
+
+            local cooldown =
+                FB:GetCooldown(buffKey)
+
+            if type(cooldown) == "number" then
+                GameTooltip:AddLine(
+                    "Configured cooldown: "
+                    .. FB:FormatTime(cooldown),
+                    0.8, 0.8, 0.8
+                )
+            else
+                GameTooltip:AddLine(
+                    "Cooldown not configured.",
+                    0.8, 0.8, 0.8
+                )
+            end
+
+            GameTooltip:AddLine(
+                "Cooldowns are estimates, "
+                .. "not guaranteed drop times.",
+                1, 0.75, 0.25,
+                true
+            )
+
+            GameTooltip:AddLine(
+                "Layer identity is unverified.",
+                0.8, 0.8, 0.8,
+                true
             )
 
             if buffKey == "onyxia" then
                 GameTooltip:AddLine(
                     "Onyxia and Nefarian "
-                    .. "share this aura.",
-                    0.8,
-                    0.8,
-                    0.8,
+                    .. "share the Dragonslayer aura.",
+                    0.8, 0.8, 0.8,
                     true
                 )
             end
@@ -375,9 +357,279 @@ function FB:CreateUIBuffRow(buffKey)
     return row
 end
 
+function FB:LayoutUIBuffRow(row)
+    local compact =
+        self.db.compactMode == true
+
+    local fields = {
+        row.name,
+        row.timer,
+        row.status,
+    }
+
+    if self.db.showPersonal ~= false then
+        table.insert(
+            fields,
+            row.personal
+        )
+
+        row.personal:Show()
+    else
+        row.personal:Hide()
+    end
+
+    if self.db.showSource ~= false then
+        table.insert(
+            fields,
+            row.source
+        )
+
+        row.source:Show()
+    else
+        row.source:Hide()
+    end
+
+    if not compact then
+        table.insert(
+            fields,
+            row.lastDrop
+        )
+
+        table.insert(
+            fields,
+            row.confidence
+        )
+
+        row.lastDrop:Show()
+        row.confidence:Show()
+    else
+        row.lastDrop:Hide()
+        row.confidence:Hide()
+    end
+
+    local y = 7
+
+    for _, field in ipairs(fields) do
+        field:ClearAllPoints()
+
+        field:SetPoint(
+            "TOPLEFT",
+            row,
+            "TOPLEFT",
+            48,
+            -y
+        )
+
+        field:SetPoint(
+            "RIGHT",
+            row,
+            "RIGHT",
+            -8,
+            0
+        )
+
+        if field.SetWordWrap then
+            field:SetWordWrap(false)
+        end
+
+        if field.SetMaxLines then
+            field:SetMaxLines(1)
+        end
+
+        if field == row.timer then
+            y = y + 23
+        else
+            y = y + 15
+        end
+    end
+
+    local height =
+        math.max(58, y + 5)
+
+    row:SetHeight(height)
+
+    return height
+end
+
+function FB:UpdateUIBuffRow(buffKey)
+    local row =
+        self.UI.rows[buffKey]
+
+    if not row then
+        return
+    end
+
+    local state =
+        self:GetLiveState(buffKey)
+
+    local label =
+        self:GetLiveStateLabel(buffKey)
+
+    local announcement =
+        self:GetLiveAnnouncement(buffKey)
+
+    local timer =
+        self:GetDisplayTimer(buffKey)
+
+    local remaining =
+        self:GetDisplayCooldownRemaining(
+            buffKey
+        )
+
+    local color =
+        stateColors[state]
+        or stateColors.unknown
+
+    if timer
+        and timer.reported
+        and (
+            state == "ready"
+            or state == "cooldown"
+        ) then
+
+        color = stateColors.reported
+    end
+
+    if state == "incoming" then
+        row.timer:SetText("INCOMING")
+
+    elseif state == "release" then
+        row.timer:SetText("RELEASE")
+
+    elseif state == "confirmed" then
+        row.timer:SetText("DROPPED")
+
+    elseif state == "reported" then
+        row.timer:SetText("REPORTED")
+
+    elseif state == "ready" then
+        row.timer:SetText("EST. READY")
+
+    elseif state == "cooldown"
+        and type(remaining) == "number" then
+
+        row.timer:SetText(
+            self:FormatTime(remaining)
+        )
+
+    else
+        row.timer:SetText("--:--:--")
+    end
+
+    row.timer:SetTextColor(
+        color[1],
+        color[2],
+        color[3]
+    )
+
+    row.status:SetText(label)
+
+    row.status:SetTextColor(
+        color[1],
+        color[2],
+        color[3]
+    )
+
+    local personal =
+        self:GetPersonalRemaining(buffKey)
+
+    if type(personal) == "number"
+        and personal > 0 then
+
+        row.personal:SetText(
+            "Personal: "
+            .. self:FormatTime(personal)
+        )
+
+        row.personal:SetTextColor(
+            0.35, 1, 0.45
+        )
+
+    elseif self:HasPersonalBuff(buffKey) then
+        row.personal:SetText(
+            "Personal: Active"
+        )
+
+        row.personal:SetTextColor(
+            0.35, 1, 0.45
+        )
+    else
+        row.personal:SetText(
+            "Personal: Not active"
+        )
+
+        row.personal:SetTextColor(
+            0.65, 0.65, 0.65
+        )
+    end
+
+    local source = "Unknown"
+
+    if announcement
+        and (
+            state == "incoming"
+            or state == "release"
+        ) then
+
+        if announcement.verified then
+            source = "Local NPC"
+        else
+            source =
+                "Report: "
+                .. tostring(
+                    announcement.sender
+                    or "Player"
+                )
+        end
+
+    elseif timer then
+        source =
+            timer.source or "Unknown"
+    end
+
+    row.source:SetText(
+        "Source: " .. source
+    )
+
+    if timer and timer.reported then
+        row.source:SetTextColor(
+            1, 0.75, 0.35
+        )
+    else
+        row.source:SetTextColor(
+            0.75, 0.75, 0.75
+        )
+    end
+
+    if timer
+        and type(timer.lastDrop) == "number" then
+
+        local prefix =
+            timer.reported
+            and "Reported drop: "
+            or "Last drop: "
+
+        row.lastDrop:SetText(
+            prefix
+            .. date(
+                "%m/%d %H:%M:%S",
+                timer.lastDrop
+            )
+        )
+    else
+        row.lastDrop:SetText(
+            "Last drop: Unknown"
+        )
+    end
+
+    row.confidence:SetText(
+        "Confidence: "
+        .. self:GetTimerConfidence(buffKey)
+    )
+end
+
 function FB:ApplyUISettings()
-    local frame =
-        self.UI.frame
+    local frame = self.UI.frame
 
     if not frame then
         return
@@ -407,65 +659,17 @@ function FB:ApplyUISettings()
     frame:SetScale(scale)
 
     frame.background:SetColorTexture(
-        0.025,
-        0.025,
-        0.025,
-        opacity
+        0.025, 0.025, 0.025, opacity
     )
 
-    local available =
-        self:GetAvailableBuffs()
-
-    local rowHeight =
-        compact and 78 or 116
-
-    local footerHeight =
-        compact and 28 or 62
-
-    local minWidth =
-        compact and 280 or 330
-
-    local minHeight =
-        32
-        + (#available * (rowHeight + 5))
-        + footerHeight
-
-    local width = math.max(
-        minWidth,
-        tonumber(self.db.uiWidth)
-            or minWidth
-    )
-
-    local height = math.max(
-        minHeight,
-        tonumber(self.db.uiHeight)
-            or minHeight
-    )
-
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(
-            minWidth,
-            minHeight,
-            700,
-            800
-        )
-    elseif frame.SetMinResize then
-        frame:SetMinResize(
-            minWidth,
-            minHeight
-        )
-    end
-
-    frame:SetSize(width, height)
-
-    for _, row in pairs(
-        self.UI.rows
-    ) do
+    for _, row in pairs(self.UI.rows) do
         row:Hide()
     end
 
-    for index, buffKey in ipairs(
-        available
+    local offset = 34
+
+    for _, buffKey in ipairs(
+        self:GetAvailableBuffs()
     ) do
         local row =
             self.UI.rows[buffKey]
@@ -474,11 +678,6 @@ function FB:ApplyUISettings()
             )
 
         row:ClearAllPoints()
-
-        local offset =
-            32
-            + ((index - 1)
-                * (rowHeight + 5))
 
         row:SetPoint(
             "TOPLEFT",
@@ -496,23 +695,52 @@ function FB:ApplyUISettings()
             -offset
         )
 
-        row:SetHeight(rowHeight)
+        local height =
+            self:LayoutUIBuffRow(row)
 
-        row.personal:SetShown(
-            self.db.showPersonal ~= false
-        )
-
-        row.source:SetShown(
-            not compact
-            and self.db.showSource ~= false
-        )
-
-        row.lastDrop:SetShown(
-            not compact
-        )
+        offset =
+            offset + height + 5
 
         row:Show()
     end
+
+    local minWidth =
+        compact and 280 or 350
+
+    local minHeight =
+        offset
+        + (compact and 30 or 64)
+
+    local width = math.max(
+        minWidth,
+        tonumber(self.db.uiWidth)
+            or minWidth
+    )
+
+    local height = math.max(
+        minHeight,
+        tonumber(self.db.uiHeight)
+            or minHeight
+    )
+
+    width = math.min(700, width)
+    height = math.min(800, height)
+
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(
+            minWidth,
+            minHeight,
+            700,
+            800
+        )
+    elseif frame.SetMinResize then
+        frame:SetMinResize(
+            minWidth,
+            minHeight
+        )
+    end
+
+    frame:SetSize(width, height)
 
     frame.syncButton:SetShown(
         not compact
@@ -534,12 +762,6 @@ function FB:ApplyUISettings()
         not self.db.locked
     )
 
-    frame.lockButton:SetText(
-        self.db.locked
-        and "Unlock"
-        or "Lock"
-    )
-
     if self.db.uiHidden then
         frame:Hide()
     else
@@ -553,172 +775,13 @@ function FB:SetCompactMode(enabled)
     self.db.compactMode =
         enabled == true
 
-    if enabled then
-        self.db.uiWidth = 280
-        self.db.uiHeight = 220
-    else
-        self.db.uiWidth = 330
-        self.db.uiHeight = 340
-    end
+    self.db.uiWidth =
+        enabled and 280 or 350
+
+    self.db.uiHeight =
+        enabled and 220 or 340
 
     self:ApplyUISettings()
-end
-
-function FB:UpdateUIBuffRow(buffKey)
-    local row =
-        self.UI.rows[buffKey]
-
-    if not row then
-        return
-    end
-
-    local state =
-        self:GetLiveState(buffKey)
-
-    local color =
-        stateColors[state]
-        or stateColors.unknown
-
-    local label =
-        self:GetLiveStateLabel(buffKey)
-
-    local announcement =
-        self:GetLiveAnnouncement(
-            buffKey
-        )
-
-    local timer =
-        self:GetTimer(buffKey)
-
-    local remaining =
-        self:GetCooldownRemaining(
-            buffKey
-        )
-
-    if announcement then
-        if announcement.stage == "release"
-            and announcement.verified then
-
-            row.timer:SetText(
-                "RELEASE"
-            )
-        else
-            row.timer:SetText(
-                "INCOMING"
-            )
-        end
-
-        if not announcement.verified then
-            label =
-                "Incoming - player report"
-        end
-
-    elseif state == "confirmed" then
-        row.timer:SetText(
-            "DROPPED"
-        )
-
-    elseif state == "reported" then
-        row.timer:SetText(
-            "REPORTED"
-        )
-
-    elseif type(remaining) == "number" then
-        if remaining <= 0 then
-            row.timer:SetText(
-                "EST. READY"
-            )
-        else
-            row.timer:SetText(
-                self:FormatTime(
-                    remaining
-                )
-            )
-        end
-    else
-        row.timer:SetText(
-            "--:--:--"
-        )
-    end
-
-    row.timer:SetTextColor(
-        color[1],
-        color[2],
-        color[3]
-    )
-
-    row.status:SetText(label)
-
-    row.status:SetTextColor(
-        color[1],
-        color[2],
-        color[3]
-    )
-
-    local personal =
-        self:GetPersonalRemaining(
-            buffKey
-        )
-
-    if type(personal) == "number"
-        and personal > 0 then
-
-        row.personal:SetText(
-            "Personal: "
-            .. self:FormatTime(
-                personal
-            )
-        )
-
-        row.personal:SetTextColor(
-            0.35,
-            1,
-            0.45
-        )
-    else
-        row.personal:SetText(
-            "Personal: Not active"
-        )
-
-        row.personal:SetTextColor(
-            0.65,
-            0.65,
-            0.65
-        )
-    end
-
-    local source = "Unknown"
-
-    if announcement then
-        source =
-            announcement.source
-            or "Unknown"
-
-    elseif timer then
-        source =
-            timer.source
-            or "Unknown"
-    end
-
-    row.source:SetText(
-        "Source: " .. source
-    )
-
-    if timer
-        and timer.lastDrop then
-
-        row.lastDrop:SetText(
-            "Last drop: "
-            .. date(
-                "%m/%d %H:%M:%S",
-                timer.lastDrop
-            )
-        )
-    else
-        row.lastDrop:SetText(
-            "Last drop: Unknown"
-        )
-    end
 end
 
 function FB:UpdateUI()
@@ -738,24 +801,37 @@ function FB:UpdateUI()
     for _, buffKey in ipairs(
         self:GetAvailableBuffs()
     ) do
-        self:UpdateUIBuffRow(
-            buffKey
-        )
+        self:UpdateUIBuffRow(buffKey)
     end
 
     if not self.db.enabled then
         frame.networkStatus:SetText(
-            "ForeverBuffs disabled"
+            "Addon disabled"
         )
 
         frame.networkStatus:SetTextColor(
-            0.8,
-            0.3,
-            0.3
+            0.9, 0.35, 0.35
         )
 
-    elseif self.db.networkEnabled
-        and self.Network
+    elseif not self.db.syncEnabled then
+        frame.networkStatus:SetText(
+            "Sync disabled"
+        )
+
+        frame.networkStatus:SetTextColor(
+            0.65, 0.65, 0.65
+        )
+
+    elseif not self.db.networkEnabled then
+        frame.networkStatus:SetText(
+            "Network: Disabled"
+        )
+
+        frame.networkStatus:SetTextColor(
+            0.65, 0.65, 0.65
+        )
+
+    elseif self.Network
         and self.Network.connected then
 
         frame.networkStatus:SetText(
@@ -763,41 +839,23 @@ function FB:UpdateUI()
         )
 
         frame.networkStatus:SetTextColor(
-            0.3,
-            1,
-            0.4
+            0.3, 1, 0.4
         )
 
-    elseif self.db.networkEnabled then
+    else
         frame.networkStatus:SetText(
             "Network: Connecting"
         )
 
         frame.networkStatus:SetTextColor(
-            1,
-            0.75,
-            0.25
-        )
-    else
-        frame.networkStatus:SetText(
-            "Network: Disabled"
-        )
-
-        frame.networkStatus:SetTextColor(
-            0.65,
-            0.65,
-            0.65
+            1, 0.75, 0.25
         )
     end
 
-    if self.faction == "Alliance"
-        and self.RequiresCommunitySetup
-        and self:RequiresCommunitySetup() then
-
-        frame.setupButton:Show()
-    else
-        frame.setupButton:Hide()
-    end
+    frame.setupButton:SetShown(
+        self.faction == "Alliance"
+        and self.OpenCommunitySetup ~= nil
+    )
 
     frame.lockButton:SetText(
         self.db.locked
@@ -842,10 +900,7 @@ function FB:CreateUI()
     frame.background:SetAllPoints()
 
     frame.background:SetColorTexture(
-        0.025,
-        0.025,
-        0.025,
-        0.50
+        0.025, 0.025, 0.025, 0.50
     )
 
     frame.header =
@@ -855,14 +910,8 @@ function FB:CreateUI()
             frame
         )
 
-    frame.header:SetPoint(
-        "TOPLEFT"
-    )
-
-    frame.header:SetPoint(
-        "TOPRIGHT"
-    )
-
+    frame.header:SetPoint("TOPLEFT")
+    frame.header:SetPoint("TOPRIGHT")
     frame.header:SetHeight(30)
     frame.header:EnableMouse(true)
 
@@ -888,9 +937,8 @@ function FB:CreateUI()
     )
 
     frame.title =
-        frame.header:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            frame.header,
             "GameFontNormal"
         )
 
@@ -907,15 +955,12 @@ function FB:CreateUI()
     )
 
     frame.title:SetTextColor(
-        1,
-        0.82,
-        0.25
+        1, 0.82, 0.25
     )
 
     frame.faction =
-        frame.header:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            frame.header,
             "GameFontHighlightSmall"
         )
 
@@ -933,15 +978,11 @@ function FB:CreateUI()
 
     if self.faction == "Horde" then
         frame.faction:SetTextColor(
-            0.95,
-            0.30,
-            0.30
+            0.95, 0.30, 0.30
         )
     else
         frame.faction:SetTextColor(
-            0.35,
-            0.65,
-            1
+            0.35, 0.65, 1
         )
     end
 
@@ -953,10 +994,7 @@ function FB:CreateUI()
             "UIPanelCloseButton"
         )
 
-    frame.closeButton:SetSize(
-        24,
-        24
-    )
+    frame.closeButton:SetSize(24, 24)
 
     frame.closeButton:SetPoint(
         "RIGHT",
@@ -975,17 +1013,16 @@ function FB:CreateUI()
     )
 
     frame.settingsButton =
-        CreateFrame(
-            "Button",
-            nil,
+        CreateButton(
             frame.header,
-            "UIPanelButtonTemplate"
+            "*",
+            24,
+            function()
+                if FB.ToggleSettings then
+                    FB:ToggleSettings()
+                end
+            end
         )
-
-    frame.settingsButton:SetSize(
-        24,
-        22
-    )
 
     frame.settingsButton:SetPoint(
         "RIGHT",
@@ -995,21 +1032,9 @@ function FB:CreateUI()
         0
     )
 
-    frame.settingsButton:SetText("*")
-
-    frame.settingsButton:SetScript(
-        "OnClick",
-        function()
-            if FB.ToggleSettings then
-                FB:ToggleSettings()
-            end
-        end
-    )
-
     frame.networkStatus =
-        frame:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            frame,
             "GameFontHighlightSmall"
         )
 
@@ -1021,22 +1046,17 @@ function FB:CreateUI()
         10
     )
 
-    frame.networkStatus:SetText(
-        "Network: Disabled"
-    )
-
     frame.setupButton =
-        CreateFrame(
-            "Button",
-            nil,
+        CreateButton(
             frame,
-            "UIPanelButtonTemplate"
+            "Setup",
+            78,
+            function()
+                if FB.OpenCommunitySetup then
+                    FB:OpenCommunitySetup()
+                end
+            end
         )
-
-    frame.setupButton:SetSize(
-        78,
-        20
-    )
 
     frame.setupButton:SetPoint(
         "BOTTOMRIGHT",
@@ -1046,34 +1066,15 @@ function FB:CreateUI()
         6
     )
 
-    frame.setupButton:SetText(
-        "Setup"
-    )
-
-    frame.setupButton:SetScript(
-        "OnClick",
-        function()
-            if FB.OpenCommunitySetup then
-                FB:OpenCommunitySetup()
-
-            elseif FB.ShowNPCSetup then
-                FB:ShowNPCSetup()
-            end
-        end
-    )
-
     frame.syncButton =
-        CreateFrame(
-            "Button",
-            nil,
+        CreateButton(
             frame,
-            "UIPanelButtonTemplate"
+            "Sync",
+            72,
+            function()
+                FB:RequestSync()
+            end
         )
-
-    frame.syncButton:SetSize(
-        72,
-        22
-    )
 
     frame.syncButton:SetPoint(
         "BOTTOMLEFT",
@@ -1083,29 +1084,22 @@ function FB:CreateUI()
         32
     )
 
-    frame.syncButton:SetText("Sync")
-
-    frame.syncButton:SetScript(
-        "OnClick",
-        function()
-            if FB.RequestSync then
-                FB:RequestSync()
-            end
-        end
-    )
-
     frame.lockButton =
-        CreateFrame(
-            "Button",
-            nil,
+        CreateButton(
             frame,
-            "UIPanelButtonTemplate"
-        )
+            "Lock",
+            72,
+            function()
+                FB.db.locked =
+                    not FB.db.locked
 
-    frame.lockButton:SetSize(
-        72,
-        22
-    )
+                FB:ApplyUISettings()
+
+                if FB.RefreshSettings then
+                    FB:RefreshSettings()
+                end
+            end
+        )
 
     frame.lockButton:SetPoint(
         "LEFT",
@@ -1115,30 +1109,17 @@ function FB:CreateUI()
         0
     )
 
-    frame.lockButton:SetText("Lock")
-
-    frame.lockButton:SetScript(
-        "OnClick",
-        function()
-            FB.db.locked =
-                not FB.db.locked
-
-            FB:ApplyUISettings()
-        end
-    )
-
     frame.testButton =
-        CreateFrame(
-            "Button",
-            nil,
+        CreateButton(
             frame,
-            "UIPanelButtonTemplate"
+            "Test Alert",
+            90,
+            function()
+                if FB.TestAlert then
+                    FB:TestAlert("incoming")
+                end
+            end
         )
-
-    frame.testButton:SetSize(
-        90,
-        22
-    )
 
     frame.testButton:SetPoint(
         "LEFT",
@@ -1148,23 +1129,9 @@ function FB:CreateUI()
         0
     )
 
-    frame.testButton:SetText(
-        "Test Alert"
-    )
-
-    frame.testButton:SetScript(
-        "OnClick",
-        function()
-            if FB.TestAlert then
-                FB:TestAlert()
-            end
-        end
-    )
-
     frame.version =
-        frame:CreateFontString(
-            nil,
-            "OVERLAY",
+        CreateText(
+            frame,
             "GameFontDisableSmall"
         )
 
@@ -1172,15 +1139,12 @@ function FB:CreateUI()
         "BOTTOMRIGHT",
         frame,
         "BOTTOMRIGHT",
-        -18,
-        58
+        -12,
+        36
     )
 
     frame.version:SetText(
-        "v"
-        .. tostring(
-            self.version or "0.1.0"
-        )
+        "v" .. tostring(self.version)
     )
 
     frame.resizeHandle =
@@ -1190,13 +1154,14 @@ function FB:CreateUI()
             frame
         )
 
-    frame.resizeHandle:SetSize(
-        16,
-        16
-    )
+    frame.resizeHandle:SetSize(16, 16)
 
     frame.resizeHandle:SetPoint(
-        "BOTTOMRIGHT"
+        "BOTTOMRIGHT",
+        frame,
+        "BOTTOMRIGHT",
+        -2,
+        2
     )
 
     frame.resizeHandle:SetNormalTexture(
@@ -1213,8 +1178,10 @@ function FB:CreateUI()
 
     frame.resizeHandle:SetScript(
         "OnMouseDown",
-        function()
-            if not FB.db.locked then
+        function(self, button)
+            if button == "LeftButton"
+                and not FB.db.locked then
+
                 frame:StartSizing(
                     "BOTTOMRIGHT"
                 )
@@ -1237,6 +1204,13 @@ function FB:CreateUI()
         end
     )
 
+    frame:SetScript(
+        "OnHide",
+        function()
+            frame:StopMovingOrSizing()
+        end
+    )
+
     self:RestoreUIPosition()
     self:ApplyUISettings()
 end
@@ -1246,17 +1220,40 @@ function FB:ToggleUI()
         self:CreateUI()
     end
 
-    local frame =
-        self.UI.frame
+    self.db.uiHidden =
+        self.UI.frame:IsShown()
 
-    if frame:IsShown() then
-        self.db.uiHidden = true
-        frame:Hide()
-    else
-        self.db.uiHidden = false
-        frame:Show()
-        self:UpdateUI()
+    self:ApplyUISettings()
+end
+
+function FB:ResetUI()
+    self.db.position = {
+        point = "CENTER",
+        relativePoint = "CENTER",
+        x = 0,
+        y = 0,
+    }
+
+    self.db.scale = 0.80
+    self.db.uiOpacity = 0.50
+    self.db.compactMode = true
+    self.db.uiWidth = 280
+    self.db.uiHeight = 220
+    self.db.uiHidden = false
+    self.db.locked = false
+    self.db.showPersonal = true
+    self.db.showSource = true
+
+    self:RestoreUIPosition()
+    self:ApplyUISettings()
+
+    if self.RefreshSettings then
+        self:RefreshSettings()
     end
+
+    self:Print(
+        "Tracker appearance reset."
+    )
 end
 
 SLASH_FOREVERBUFFSUI1 = "/fbui"
@@ -1292,24 +1289,7 @@ SlashCmdList["FOREVERBUFFSUI"] =
             FB:ApplyUISettings()
 
         elseif msg == "reset" then
-            FB.db.position = {
-                point = "CENTER",
-                relativePoint = "CENTER",
-                x = 0,
-                y = 0,
-            }
-
-            FB.db.scale = 0.80
-            FB.db.uiOpacity = 0.50
-            FB.db.uiHidden = false
-            FB.db.locked = false
-
-            FB:SetCompactMode(true)
-            FB:RestoreUIPosition()
-
-            FB:Print(
-                "UI appearance reset."
-            )
+            FB:ResetUI()
 
         elseif msg == "" then
             FB:ToggleUI()
@@ -1322,6 +1302,10 @@ SlashCmdList["FOREVERBUFFSUI"] =
             FB:Print("/fbui hide")
             FB:Print("/fbui show")
             FB:Print("/fbui reset")
+        end
+
+        if FB.RefreshSettings then
+            FB:RefreshSettings()
         end
     end
 
