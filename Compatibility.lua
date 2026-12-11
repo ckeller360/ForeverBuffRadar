@@ -57,11 +57,17 @@ function FB:CheckRequiredFunctions()
 end
 
 function FB:CheckClientAPIs()
-    if type(UnitBuff) ~= "function" then
-        self:AddCompatibilityError(
-            "UnitBuff API unavailable."
-        )
-    end
+
+if not C_UnitAuras
+    or type(C_UnitAuras.GetAuraDataByIndex)
+        ~= "function" then
+
+    self:AddCompatibilityError(
+        "Modern aura API unavailable."
+    )
+end
+
+
 
     if type(GetTime) ~= "function" then
         self:AddCompatibilityError(
