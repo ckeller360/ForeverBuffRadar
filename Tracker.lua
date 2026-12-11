@@ -104,6 +104,75 @@ function FB:GetPersonalRemaining(buffKey)
 end
 
 
+function FB:ScanPersonalBuffs()
+    if not self.initialized
+        or not self.db.enabled then
+        return
+    end
+
+    if not C_UnitAuras
+        or not C_UnitAuras.GetAuraDataByIndex then
+        return
+    end
+
+    local found = {}
+
+    for index = 1, 255 do
+        local aura =
+            C_UnitAuras.GetAuraDataByIndex(
+                "player", index, "HELPFUL"
+            )
+
+        if not aura then
+            break
+        end
+
+        for buffKey, config in pairs(self.Buffs) do
+            if aura.name == config.buffName
+                or aura.spellId == config.spellID then
+
+                found[buffKey] = true
+
+                local expires
+
+                if type(aura.expirationTime) == "number"
+                    and aura.expirationTime > GetTime() then
+
+                    expires = aura.expirationTime
+                end
+
+                self.Tracker.personal[buffKey] = {
+                    active = true,
+                    expires = expires,
+                }
+            end
+        end
+    end
+
+    for buffKey in pairs(self.Buffs) do
+        if not found[buffKey] then
+            self.Tracker.personal[buffKey] = nil
+        end
+    end
+
+    self.Tracker.observed = found
+    self.Tracker.firstScan = false
+end
+```
+
+### After pasting
+
+1. Commit changes.
+2. Download the updated `Tracker.lua`.
+3. Replace the installed `Tracker.lua`.
+4. Run `/reload`.
+5. Run `/fbdiag`.
+
+**Commit message:** `Restore ScanPersonalBuffs with modern aura support`
+
+This should resolve the missing function error. We'll still need to test personal buff tracking in-game.
+
+Leave `Compatibility.lua` and the TOC alone. Neither needs changing.
 
 function FB:CheckAnnouncement(message)
     if not self.initialized
