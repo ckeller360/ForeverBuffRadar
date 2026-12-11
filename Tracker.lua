@@ -12,29 +12,149 @@ FB.Tracker = {
     scans = 0,
 }
 
+function FB:GetCurrentTime()
+    return time()
+end
+
+function FB:GetTrackerRealm()
+    return GetRealmName() or "Unknown"
+end
+
+function FB:GetTrackerScope()
+    return self:GetTrackerRealm()
+        .. ":"
+        .. tostring(self.faction or "Unknown")
+end
+
 function FB:InitializeTracker()
     self.db.timers =
         self.db.timers or {}
+
+    self.db.scopedTimers =
+        self.db.scopedTimers or {}
 
     self.db.cooldowns =
         self.db.cooldowns or {}
 
     self.db.personalHistory =
         self.db.personalHistory or {}
+
+    -- Migrate older timers only when their
+    -- realm and faction are explicitly known.
+
+    for buffKey, timer in pairs(
+        self.db.timers
+    ) do
+        if type(timer) == "table"
+            and type(timer.realm) == "string"
+            and type(timer.faction) == "string"
+            and type(timer.lastDrop) == "number"
+            and timer.realm ~= "Unknown"
+            and timer.faction ~= "Unknown" then
+
+            local scope =
+                timer.realm
+                .. ":"
+                .. timer.faction
+
+            self.db.scopedTimers[scope] =
+                self.db.scopedTimers[scope]
+                or {}
+
+            local storage =
+                self.db.scopedTimers[scope]
+
+            local existing =
+                storage[buffKey]
+
+            if not existing then
+                timer.identityVerified =
+                    timer.source == "Local"
+                    and timer.identityVerified == true
+
+                storage[buffKey] = timer
+            end
+        end
+    end
+
+    self.db.timers = {}
+
+    self:GetTimerStorage()
 end
 
-function FB:GetCurrentTime()
-    return time()
-end
-
-function FB:GetTimer(buffKey)
-    if not self.db
-        or not self.db.timers then
-
+function FB:GetTimerStorage()
+    if not self.db then
         return nil
     end
 
-    return self.db.timers[buffKey]
+    self.db.scopedTimers =
+        self.db.scopedTimers or {}
+
+    local scope =
+        self:GetTrackerScope()
+
+    self.db.scopedTimers[scope] =
+        self.db.scopedTimers[scope] or {}
+
+    return self.db.scopedTimers[scope]
+end
+
+function FB:GetTimer(buffKey)
+    local storage =
+        self:GetTimerStorage()
+
+    if not storage then
+        return nil
+    end
+
+    return storage[buffKey]
+end
+
+function FB:ResetScopedTimers()
+    if not self.db then
+        return
+    end
+
+    self.db.scopedTimers[
+        self:GetTrackerScope()
+    ] = {}
+
+    self.db.timers = {}
+
+    self.Tracker.pending = {}
+    self.Tracker.confirmed = {}
+
+    if self.NPC then
+        self.NPC.pending = {}
+    end
+
+    if self.Live then
+        self.Live.announcements = {}
+    end
+
+    if self.Community then
+        self.Community.pending = {}
+    end
+
+    if self.Broadcast then
+        self.Broadcast.queue = {}
+    end
+
+    if self.Network then
+        self.Network.queue = {}
+    end
+
+    if self.ResetBuffAlerts then
+        for _, buffKey in ipairs(
+            self:GetAvailableBuffs()
+        ) do
+            self:ResetBuffAlerts(buffKey)
+        end
+    end
+
+    if self.UpdateUI then
+        self:UpdateUI()
+    end
 end
 
 function FB:GetCooldownRemaining(buffKey)
@@ -45,7 +165,7 @@ function FB:GetCooldownRemaining(buffKey)
         self:GetCooldown(buffKey)
 
     if not timer
-        or not timer.lastDrop
+        or type(timer.lastDrop) ~= "number"
         or type(cooldown) ~= "number"
         or cooldown <= 0 then
 
@@ -97,12 +217,8 @@ function FB:RecordBuffDrop(
     identityVerified
 )
     if not self.initialized
-        or not self.db.enabled then
-
-        return false
-    end
-
-    if not self:GetBuffConfig(buffKey)
+        or not self.db.enabled
+        or not self:GetBuffConfig(buffKey)
         or not self:IsBuffAvailable(buffKey) then
 
         return false
@@ -111,59 +227,75 @@ function FB:RecordBuffDrop(
     timestamp = tonumber(timestamp)
     source = source or "Unknown"
 
-    local now = self:GetCurrentTime()
+    local now =
+        self:GetCurrentTime()
 
     if not timestamp
+        or timestamp ~= timestamp
         or timestamp > now
         or timestamp < now - 86400 then
 
         return false
     end
 
-    self.db.timers =
-        self.db.timers or {}
+    timestamp = math.floor(timestamp)
+
+    local verified =
+        source == "Local"
+        and identityVerified == true
+
+    -- Unverified reports cannot create
+    -- or overwrite primary drop timers.
+
+    if not verified then
+        return false
+    end
+
+    local storage =
+        self:GetTimerStorage()
 
     local previous =
-        self.db.timers[buffKey]
+        storage[buffKey]
 
     if previous
-        and previous.lastDrop
-        and timestamp
-            <= previous.lastDrop + 60 then
+        and previous.lastDrop then
 
-        return false
+        if timestamp < previous.lastDrop then
+            return false
+        end
+
+        if previous.identityVerified
+            and timestamp
+                <= previous.lastDrop + 60 then
+
+            return false
+        end
+    end
+
+    local layer = "Unknown"
+
+    if self.GetCurrentLayer then
+        layer =
+            self:GetCurrentLayer()
+            or "Unknown"
     end
 
     local timer = {
         lastDrop = timestamp,
         source = source,
         faction = self.faction,
-
-        realm = GetRealmName()
-            or "Unknown",
-
-        identityVerified =
-            identityVerified == true,
+        realm = self:GetTrackerRealm(),
+        identityVerified = true,
+        layer = layer,
+        layerVerified = false,
     }
 
-    if source == "Local"
-        and self.GetCurrentLayer then
-
-        timer.layer =
-            self:GetCurrentLayer()
-            or "Unknown"
-    else
-        timer.layer = "Unknown"
-    end
-
-    self.db.timers[buffKey] = timer
+    storage[buffKey] = timer
 
     self.Tracker.confirmed[buffKey] = {
         timestamp = timestamp,
         source = source,
-
-        identityVerified =
-            identityVerified == true,
+        identityVerified = true,
     }
 
     self.Tracker.pending[buffKey] = nil
@@ -176,7 +308,8 @@ function FB:RecordBuffDrop(
         )
     end
 
-    if source == "Local"
+    if self.db.syncEnabled
+        and self.db.broadcastEnabled ~= false
         and self.BroadcastTimer then
 
         self:BroadcastTimer(buffKey)
@@ -201,13 +334,21 @@ function FB:SetPendingBuffDrop(
         return false
     end
 
+    local now =
+        self:GetCurrentTime()
+
     timestamp =
-        tonumber(timestamp)
-        or self:GetCurrentTime()
+        tonumber(timestamp) or now
 
     local window =
         self.Config.detection.incomingWindow
         or 90
+
+    if timestamp > now
+        or timestamp < now - window then
+
+        return false
+    end
 
     self.Tracker.pending[buffKey] = {
         timestamp = timestamp,
@@ -245,14 +386,10 @@ function FB:IdentifyPersonalAura(aura)
     end
 
     local spellID =
-        aura.spellId
-        or aura.spellID
+        aura.spellId or aura.spellID
 
     local buffKey, config =
         self:GetBuffBySpellID(spellID)
-
-    -- Fall back to the actual aura name
-    -- if the spell ID is not recognized.
 
     if not buffKey
         and self.GetBuffByName then
@@ -261,20 +398,22 @@ function FB:IdentifyPersonalAura(aura)
             self:GetBuffByName(aura.name)
     end
 
-    if not buffKey or not config then
+    if not buffKey
+        or not config
+        or not self:IsBuffAvailable(buffKey) then
+
         return nil
     end
 
-    -- Avoid accepting a candidate spell
-    -- ID if its aura name contradicts
-    -- the expected buff name.
+    if config.auraVerified == false then
+        if type(aura.name) ~= "string"
+            or string.lower(aura.name)
+                ~= string.lower(
+                    config.buffName
+                ) then
 
-    if config.auraVerified == false
-        and aura.name
-        and string.lower(aura.name)
-            ~= string.lower(config.buffName) then
-
-        return nil
+            return nil
+        end
     end
 
     return buffKey, config
@@ -296,11 +435,10 @@ function FB:SavePersonalObservation(
         duration = aura.duration,
         reason = reason,
         faction = self.faction,
+        realm = self:GetTrackerRealm(),
 
-        realm = GetRealmName()
-            or "Unknown",
-
-        zone = GetRealZoneText()
+        zone =
+            GetRealZoneText()
             or "Unknown",
     }
 
@@ -309,9 +447,7 @@ function FB:SavePersonalObservation(
         entry
     )
 
-    while #self.db.personalHistory
-        > 250 do
-
+    while #self.db.personalHistory > 250 do
         table.remove(
             self.db.personalHistory,
             1
@@ -337,13 +473,12 @@ function FB:OnPersonalBuffGained(
         reason = reason or "gained",
     }
 
-    -- Personal aura detection does not
-    -- independently confirm a world drop.
-    --
-    -- NPCDetection will correlate the
-    -- aura with observed announcements.
+    -- A personal aura is not sufficient
+    -- evidence of a global world buff drop.
 
-    if self.OnPersonalBuffObserved then
+    if self.db.enabled
+        and self.OnPersonalBuffObserved then
+
         self:OnPersonalBuffObserved(
             buffKey,
             aura,
@@ -353,8 +488,7 @@ function FB:OnPersonalBuffGained(
 end
 
 function FB:OnPersonalBuffLost(buffKey)
-    self.Tracker.observed[buffKey] =
-        nil
+    self.Tracker.observed[buffKey] = nil
 
     if self.OnPersonalBuffRemoved then
         self:OnPersonalBuffRemoved(
@@ -400,14 +534,19 @@ function FB:ScanPersonalBuffs()
         local buffKey, config =
             self:IdentifyPersonalAura(aura)
 
-        if buffKey and config then
+        if buffKey
+            and config
+            and self:IsBuffAvailable(buffKey) then
+
             found[buffKey] = {
                 active = true,
 
-                name = aura.name
+                name =
+                    aura.name
                     or config.buffName,
 
-                spellID = aura.spellId
+                spellID =
+                    aura.spellId
                     or aura.spellID,
 
                 duration =
@@ -418,7 +557,8 @@ function FB:ScanPersonalBuffs()
                     aura.expirationTime
                     or 0,
 
-                icon = aura.icon
+                icon =
+                    aura.icon
                     or config.icon,
 
                 auraInstanceID =
@@ -433,30 +573,22 @@ function FB:ScanPersonalBuffs()
         self.Tracker.scans + 1
 
     for buffKey, aura in pairs(found) do
-        local old = previous[buffKey]
+        local old =
+            previous[buffKey]
 
         local newlyApplied =
-            not old
-            or not old.active
+            not old or not old.active
 
-        local refreshed = false
-
-        if old
+        local refreshed =
+            old
             and aura.expires
             and old.expires
             and aura.expires > 0
-            and old.expires > 0 then
-
-            refreshed =
-                aura.expires
-                    > old.expires + 30
-        end
+            and old.expires > 0
+            and aura.expires
+                > old.expires + 30
 
         if self.Tracker.firstScan then
-
-            -- Record existing buffs for
-            -- diagnostics, not global drops.
-
             self:SavePersonalObservation(
                 buffKey,
                 aura,
@@ -464,7 +596,6 @@ function FB:ScanPersonalBuffs()
             )
 
         elseif newlyApplied then
-
             self:OnPersonalBuffGained(
                 buffKey,
                 aura,
@@ -472,7 +603,6 @@ function FB:ScanPersonalBuffs()
             )
 
         elseif refreshed then
-
             self:OnPersonalBuffGained(
                 buffKey,
                 aura,
@@ -561,7 +691,8 @@ function FB:CheckAnnouncement(
         return
     end
 
-    local now = self:GetCurrentTime()
+    local now =
+        self:GetCurrentTime()
 
     local previous =
         self.Tracker.lastAnnouncement[
@@ -577,9 +708,6 @@ function FB:CheckAnnouncement(
     self.Tracker.lastAnnouncement[
         buffKey
     ] = now
-
-    -- Unverified candidate dialogue is
-    -- stored locally, never broadcast.
 
     self.Tracker.observed[buffKey] =
         self.Tracker.observed[buffKey]
@@ -605,6 +733,11 @@ function FB:ShowStatus()
     )
 
     self:Print(
+        "Realm: "
+        .. self:GetTrackerRealm()
+    )
+
+    self:Print(
         "Faction: "
         .. tostring(self.faction)
     )
@@ -612,9 +745,6 @@ function FB:ShowStatus()
     for _, buffKey in ipairs(
         self:GetAvailableBuffs()
     ) do
-        local config =
-            self:GetBuffConfig(buffKey)
-
         local timer =
             self:GetTimer(buffKey)
 
@@ -633,7 +763,7 @@ function FB:ShowStatus()
 
         self:Print(
             "----- "
-            .. config.buffName
+            .. self:GetBuffName(buffKey)
             .. " -----"
         )
 
@@ -654,7 +784,7 @@ function FB:ShowStatus()
 
         else
             self:Print(
-                "Cooldown: "
+                "Estimated cooldown: "
                 .. self:FormatTime(
                     remaining
                 )
@@ -664,9 +794,7 @@ function FB:ShowStatus()
         if personal then
             self:Print(
                 "Personal buff: "
-                .. self:FormatTime(
-                    personal
-                )
+                .. self:FormatTime(personal)
             )
 
         elseif self:HasPersonalBuff(
@@ -696,6 +824,15 @@ function FB:ShowStatus()
                 "Source: "
                 .. tostring(timer.source)
             )
+
+            self:Print(
+                "Identity verified: "
+                .. (
+                    timer.identityVerified
+                    and "Yes"
+                    or "No"
+                )
+            )
         else
             self:Print(
                 "Last drop: Unknown"
@@ -706,6 +843,11 @@ end
 
 function FB:ShowTrackerStatus()
     self:Print("Tracker: Active")
+
+    self:Print(
+        "Storage scope: "
+        .. self:GetTrackerScope()
+    )
 
     self:Print(
         "Aura scans: "
@@ -800,11 +942,15 @@ function FB:ShowAuraDiagnostics()
 end
 
 function FB:ShowPersonalHistory(limit)
-    limit = tonumber(limit) or 10
+    limit =
+        tonumber(limit) or 10
 
     limit = math.max(
         1,
-        math.min(50, math.floor(limit))
+        math.min(
+            50,
+            math.floor(limit)
+        )
     )
 
     local history =
@@ -814,33 +960,44 @@ function FB:ShowPersonalHistory(limit)
         "----- Personal Buff History -----"
     )
 
-    if #history == 0 then
-        self:Print(
-            "No observations recorded."
-        )
+    local count = 0
 
-        return
+    for index = #history, 1, -1 do
+        local entry =
+            history[index]
+
+        if entry.realm ==
+            self:GetTrackerRealm()
+            and entry.faction ==
+                self.faction then
+
+            self:Print(
+                date(
+                    "%m/%d %H:%M:%S",
+                    entry.timestamp
+                )
+                .. " | "
+                .. tostring(
+                    entry.name or entry.buff
+                )
+                .. " | ID: "
+                .. tostring(entry.spellID)
+                .. " | "
+                .. tostring(entry.reason)
+            )
+
+            count = count + 1
+
+            if count >= limit then
+                break
+            end
+        end
     end
 
-    local first =
-        math.max(1, #history - limit + 1)
-
-    for index = #history, first, -1 do
-        local entry = history[index]
-
+    if count == 0 then
         self:Print(
-            date(
-                "%m/%d %H:%M:%S",
-                entry.timestamp
-            )
-            .. " | "
-            .. tostring(
-                entry.name or entry.buff
-            )
-            .. " | ID: "
-            .. tostring(entry.spellID)
-            .. " | "
-            .. tostring(entry.reason)
+            "No observations recorded "
+            .. "for this realm and faction."
         )
     end
 end
@@ -886,11 +1043,29 @@ SlashCmdList["FOREVERBUFFSTRACKER"] =
                 argument
             )
 
+        elseif command == "scope" then
+            FB:Print(
+                "Storage scope: "
+                .. FB:GetTrackerScope()
+            )
+
+        elseif command == "reset"
+            and argument == "confirm" then
+
+            FB:ResetScopedTimers()
+
+            FB:Print(
+                "Current realm and faction "
+                .. "timers reset."
+            )
+
         else
             FB:Print("/fbtracker status")
             FB:Print("/fbtracker scan")
             FB:Print("/fbtracker auras")
             FB:Print("/fbtracker history 10")
+            FB:Print("/fbtracker scope")
+            FB:Print("/fbtracker reset confirm")
         end
     end
 
@@ -923,15 +1098,14 @@ frame:SetScript(
             FB:ScanPersonalBuffs()
 
         elseif event == "UNIT_AURA" then
-            local unit = select(1, ...)
+            local unit = ...
 
             if unit == "player" then
                 FB:ScanPersonalBuffs()
             end
 
         else
-            local message = select(1, ...)
-            local sender = select(2, ...)
+            local message, sender = ...
 
             FB:CheckAnnouncement(
                 message,
@@ -962,7 +1136,8 @@ frame:SetScript(
             FB:ScanPersonalBuffs()
         end
 
-        local now = FB:GetCurrentTime()
+        local now =
+            FB:GetCurrentTime()
 
         for buffKey, pending in pairs(
             FB.Tracker.pending
@@ -975,3 +1150,4 @@ frame:SetScript(
         end
     end
 )
+
