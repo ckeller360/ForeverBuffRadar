@@ -59,14 +59,16 @@ function FB:UpdateNetworkStatus()
         network.lastError =
             "GetChannelName unavailable"
 
+        network.connected = false
+        network.channelID = nil
+
         return false
     end
 
-    local success, channelID =
-        pcall(
-            GetChannelName,
-            network.channelName
-        )
+    local success, channelID = pcall(
+        GetChannelName,
+        network.channelName
+    )
 
     if success
         and type(channelID) == "number"
@@ -74,7 +76,6 @@ function FB:UpdateNetworkStatus()
 
         network.channelID = channelID
         network.connected = true
-        network.lastError = nil
 
         return true
     end
@@ -109,16 +110,10 @@ function FB:JoinNetwork()
 
     local success, result
 
-    -- Prefer the persistent channel API.
-
     if type(JoinChannelByName) == "function" then
         success, result = pcall(
             JoinChannelByName,
             network.channelName
-        )
-
-        self:NetworkDebug(
-            "JoinChannelByName attempted."
         )
 
     elseif type(JoinPermanentChannel)
@@ -129,20 +124,12 @@ function FB:JoinNetwork()
             network.channelName
         )
 
-        self:NetworkDebug(
-            "JoinPermanentChannel attempted."
-        )
-
     elseif type(JoinTemporaryChannel)
         == "function" then
 
         success, result = pcall(
             JoinTemporaryChannel,
             network.channelName
-        )
-
-        self:NetworkDebug(
-            "JoinTemporaryChannel attempted."
         )
 
     else
@@ -153,8 +140,7 @@ function FB:JoinNetwork()
     end
 
     if not success then
-        network.lastError =
-            tostring(result)
+        network.lastError = tostring(result)
 
         self:NetworkDebug(
             network.lastError
@@ -163,9 +149,8 @@ function FB:JoinNetwork()
         return false
     end
 
-    -- Joining can complete asynchronously.
-
     if self:UpdateNetworkStatus() then
+        network.lastError = nil
         return true
     end
 
@@ -194,6 +179,46 @@ function FB:LeaveNetwork()
     return true
 end
 
+-- Convert internal messages to a chat-safe format.
+
+function FB:EncodeNetworkMessage(message)
+    if type(message) ~= "string" then
+        return nil
+    end
+
+    message = string.gsub(
+        message,
+        "|",
+        ";"
+    )
+
+    if string.sub(
+        message,
+        1,
+        #self.Network.marker
+    ) ~= self.Network.marker then
+
+        message =
+            self.Network.marker .. message
+    end
+
+    return message
+end
+
+-- Preserve compatibility with existing modules.
+
+function FB:DecodeNetworkMessage(message)
+    if type(message) ~= "string" then
+        return nil
+    end
+
+    return string.gsub(
+        message,
+        ";",
+        "|"
+    )
+end
+
 function FB:SendNetworkMessage(message)
     local network = self.Network
 
@@ -201,6 +226,9 @@ function FB:SendNetworkMessage(message)
         or not self.db.enabled
         or not self.db.networkEnabled
         or not self.db.syncEnabled then
+
+        network.lastError =
+            "Network or tracking disabled"
 
         return false
     end
@@ -218,9 +246,12 @@ function FB:SendNetworkMessage(message)
         return false
     end
 
-    if #message > 240 then
+    message =
+        self:EncodeNetworkMessage(message)
+
+    if not message or #message > 240 then
         network.lastError =
-            "Message exceeds size limit"
+            "Invalid message length"
 
         return false
     end
@@ -236,16 +267,6 @@ function FB:SendNetworkMessage(message)
         return false
     end
 
-    if string.sub(
-        message,
-        1,
-        #network.marker
-    ) ~= network.marker then
-
-        message =
-            network.marker .. message
-    end
-
     if type(SendChatMessage)
         ~= "function" then
 
@@ -254,6 +275,10 @@ function FB:SendNetworkMessage(message)
 
         return false
     end
+
+    self:NetworkDebug(
+        "Sending: " .. message
+    )
 
     local success, result = pcall(
         SendChatMessage,
@@ -297,7 +322,7 @@ function FB:BroadcastNetworkTimer(buffKey)
         buffKey,
         tostring(timer.lastDrop),
         self.faction or "Unknown",
-    }, "|")
+    }, ";")
 
     return self:SendNetworkMessage(
         message
@@ -325,7 +350,7 @@ function FB:SendNetworkTest()
         "1",
         tostring(time()),
         self.faction or "Unknown",
-    }, "|")
+    }, ";")
 
     if self:SendNetworkMessage(message) then
         network.testsSent =
@@ -346,8 +371,8 @@ function FB:SendNetworkTest()
     self:Print(
         "Network test failed: "
         .. tostring(
-            network.lastError or
-            "Network unavailable"
+            network.lastError
+            or "Network unavailable"
         )
     )
 
@@ -395,6 +420,9 @@ function FB:HandleNetworkMessage(
         return
     end
 
+    message =
+        self:DecodeNetworkMessage(message)
+
     local senderName =
         string.match(sender, "^[^-]+")
         or sender
@@ -404,6 +432,10 @@ function FB:HandleNetworkMessage(
     if playerName
         and string.lower(senderName)
         == string.lower(playerName) then
+
+        self:NetworkDebug(
+            "Own message returned by server."
+        )
 
         return
     end
@@ -422,7 +454,7 @@ function FB:HandleNetworkMessage(
         return
     end
 
-    -- Test packets never create buff timers.
+    -- Test packets do not modify buff data.
 
     if messageType == "TEST" then
         if #fields ~= 4 then
@@ -576,6 +608,10 @@ function FB:ShowNetworkStatus()
 
     self:Print(
         "Channel: " .. network.channelName
+    )
+
+    self:Print(
+        "Protocol: Chat-safe semicolon"
     )
 
     self:Print(
@@ -774,11 +810,27 @@ frame:SetScript(
             local sender = select(2, ...)
             local channelID = select(8, ...)
 
-            FB:HandleNetworkMessage(
-                message,
-                sender,
-                channelID
-            )
+            -- Decode before passing messages
+            -- to Broadcast.lua and other modules.
+
+            if type(message) == "string"
+                and string.sub(
+                    message,
+                    1,
+                    #FB.Network.marker
+                ) == FB.Network.marker then
+
+                message =
+                    FB:DecodeNetworkMessage(
+                        message
+                    )
+
+                FB:HandleNetworkMessage(
+                    message,
+                    sender,
+                    channelID
+                )
+            end
 
         elseif event == "CHAT_MSG_CHANNEL_NOTICE" then
             FB:UpdateNetworkStatus()
@@ -818,6 +870,8 @@ frame:SetScript(
 
         if connected then
             if not wasConnected then
+                network.lastError = nil
+
                 FB:Print(
                     "Realm network connected."
                 )
@@ -840,3 +894,4 @@ frame:SetScript(
         end
     end
 )
+
