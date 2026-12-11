@@ -16,6 +16,8 @@ FB.Config = {
     detection = {
         incomingWindow = 90,
         confirmationWindow = 120,
+        duplicateWindow = 120,
+        requireFreshAura = true,
 
         candidatePhrases = {
             "head of onyxia",
@@ -29,17 +31,22 @@ FB.Config = {
             "might of stormwind",
         },
     },
+
+    community = {
+        allianceTestingRequired = true,
+        allowCustomCooldowns = true,
+        allowCustomNPCRules = true,
+        requireRuleVerification = true,
+    },
 }
 
--- Supported world buffs.
+-- World buff definitions.
 
 FB.Buffs = {
     onyxia = {
         name = "Onyxia",
         shortName = "Dragonslayer",
-
-        buffName =
-            "Rallying Cry of the Dragonslayer",
+        buffName = "Rallying Cry of the Dragonslayer",
 
         spellID = 22888,
 
@@ -47,9 +54,17 @@ FB.Buffs = {
             22888,
         },
 
+        auraVerified = true,
         duration = 7200,
         cooldown = 21600,
         cooldownVerified = false,
+
+        sharedAura = true,
+
+        identities = {
+            "onyxia",
+            "nefarian",
+        },
 
         icon =
             "Interface\\Icons\\INV_Misc_Head_Dragon_01",
@@ -74,7 +89,6 @@ FB.Buffs = {
     warchief = {
         name = "Warchief's Blessing",
         shortName = "Warchief",
-
         buffName = "Warchief's Blessing",
 
         spellID = 16609,
@@ -83,6 +97,7 @@ FB.Buffs = {
             16609,
         },
 
+        auraVerified = true,
         duration = 3600,
         cooldown = nil,
         cooldownVerified = false,
@@ -109,13 +124,12 @@ FB.Buffs = {
     stormwind = {
         name = "Might of Stormwind",
         shortName = "Stormwind",
-
         buffName = "Might of Stormwind",
 
-        -- Candidate spell IDs.
-        -- Actual client aura requires testing.
-
         spellID = 460940,
+
+        -- Candidate IDs require
+        -- Alliance client verification.
 
         spellIDs = {
             460939,
@@ -124,8 +138,8 @@ FB.Buffs = {
         },
 
         auraVerified = false,
-
         duration = 3600,
+        durationVerified = false,
         cooldown = nil,
         cooldownVerified = false,
 
@@ -155,8 +169,9 @@ FB.BuffOrder = {
     "stormwind",
 }
 
--- Candidate distribution locations.
--- These are not verified NPC source locations.
+-- Potential distribution locations.
+-- These do not independently establish
+-- a new world buff drop.
 
 FB.BuffDistributionZones = {
     Horde = {
@@ -173,17 +188,66 @@ FB.BuffDistributionZones = {
     },
 }
 
--- Observed NPC dialogue from WoW Forever.
--- Alliance rules require actual captures.
+-- Candidate NPCs.
+-- Being listed here does not authorize
+-- automatic world buff broadcasts.
+
+FB.CandidateNPCs = {
+    Horde = {
+        "Thrall",
+        "Overlord Runthak",
+        "High Overlord Saurfang",
+        "Herald of Thrall",
+    },
+
+    Alliance = {
+        "Highlord Bolvar Fordragon",
+        "Major Mattingly",
+        "Field Marshal Afrasiabi",
+        "Stormwind Crier",
+        "Master Mathias Shaw",
+    },
+}
+
+-- Observed Horde announcement rules.
+--
+-- Required phrases must all appear.
+-- Variable player names are permitted.
+-- NPC sender matching remains mandatory.
+--
+-- Alliance rules will be added after
+-- community testing.
 
 FB.AnnouncementRules = {
     Horde = {
         {
+            id = "horde_onyxia_incoming",
+
             sender = "Overlord Runthak",
+
+            senders = {
+                "Overlord Runthak",
+            },
 
             buffKey = "onyxia",
             identity = "onyxia",
             stage = "incoming",
+
+            matchMode = "all",
+
+            requiredPhrases = {
+                "people of the horde",
+                "citizens of orgrimmar",
+                "black dragonflight",
+                "the brood mother",
+                "onyxia",
+                "has been slain",
+            },
+
+            excludedPhrases = {
+                "nefarian",
+                "rend blackhand",
+            },
 
             message =
                 "People of the Horde, "
@@ -199,14 +263,32 @@ FB.AnnouncementRules = {
 
             observed = true,
             timingVerified = false,
+            allowBroadcast = true,
+            requireFreshAura = true,
         },
 
         {
+            id = "horde_dragonslayer_release",
+
             sender = "Overlord Runthak",
+
+            senders = {
+                "Overlord Runthak",
+            },
 
             buffKey = "onyxia",
             identity = "dragonslayer",
             stage = "release",
+
+            matchMode = "all",
+
+            requiredPhrases = {
+                "bear witness",
+                "undeniable power",
+                "your warchief",
+                "rallying cry",
+                "dragon slayers",
+            },
 
             message =
                 "Bear witness to the undeniable "
@@ -216,14 +298,34 @@ FB.AnnouncementRules = {
 
             observed = true,
             timingVerified = false,
+
+            requirePending = true,
+            allowBroadcast = false,
+            requireFreshAura = true,
         },
 
         {
+            id = "horde_warchief_incoming",
+
             sender = "Thrall",
+
+            senders = {
+                "Thrall",
+            },
 
             buffKey = "warchief",
             identity = "warchief",
             stage = "incoming",
+
+            matchMode = "all",
+
+            requiredPhrases = {
+                "honor your heroes",
+                "great blow",
+                "false warchief",
+                "rend blackhand",
+                "has fallen",
+            },
 
             message =
                 "Honor your heroes! "
@@ -235,10 +337,28 @@ FB.AnnouncementRules = {
 
             observed = true,
             timingVerified = false,
+            allowBroadcast = true,
+            requireFreshAura = true,
         },
     },
 
     Alliance = {},
+}
+
+-- Community configuration defaults.
+-- Custom rules remain local until
+-- independently reviewed and verified.
+
+FB.CommunityDefaults = {
+    Horde = {
+        setupRequired = false,
+        captureAnnouncements = true,
+    },
+
+    Alliance = {
+        setupRequired = true,
+        captureAnnouncements = true,
+    },
 }
 
 function FB:GetBuffConfig(buffKey)
@@ -362,13 +482,11 @@ function FB:GetBuffBySpellID(spellID)
             return buffKey, buff
         end
 
-        if buff.spellIDs then
-            for _, candidateID in ipairs(
-                buff.spellIDs
-            ) do
-                if candidateID == spellID then
-                    return buffKey, buff
-                end
+        for _, candidateID in ipairs(
+            buff.spellIDs or {}
+        ) do
+            if candidateID == spellID then
+                return buffKey, buff
             end
         end
     end
@@ -405,10 +523,29 @@ function FB:GetAnnouncementRules()
     ] or {}
 end
 
+function FB:GetCandidateNPCs()
+    return self.CandidateNPCs[
+        self.faction
+    ] or {}
+end
+
 function FB:GetDistributionZones()
     return self.BuffDistributionZones[
         self.faction
     ] or {}
+end
+
+function FB:GetCommunityDefaults()
+    return self.CommunityDefaults[
+        self.faction
+    ] or {}
+end
+
+function FB:RequiresCommunitySetup()
+    local defaults =
+        self:GetCommunityDefaults()
+
+    return defaults.setupRequired == true
 end
 
 function FB:FormatTime(seconds)
@@ -439,4 +576,3 @@ function FB:FormatTime(seconds)
         remaining
     )
 end
-
