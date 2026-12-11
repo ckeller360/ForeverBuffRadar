@@ -4,29 +4,38 @@ local FB = ForeverBuffs
 FB.Settings = {
     frame = nil,
     controls = {},
+    cooldownInputs = {},
     refreshing = false,
 }
 
 function FB:InitializeSettings()
     local defaults = {
         enabled = true,
+
         scale = 0.80,
         uiOpacity = 0.50,
         compactMode = true,
         showPersonal = true,
         showSource = true,
         showMinimap = true,
+
         chatAlerts = true,
         soundAlerts = true,
         screenAlerts = true,
-        syncEnabled = true,
         incomingAlerts = true,
+        confirmedAlerts = true,
+        reportedAlerts = true,
+        cooldownAlerts = true,
+
+        syncEnabled = true,
         broadcastEnabled = true,
         networkEnabled = false,
+
         locked = false,
         uiHidden = false,
-        uiWidth = 250,
-        uiHeight = 165,
+
+        uiWidth = 280,
+        uiHeight = 220,
     }
 
     for key, value in pairs(defaults) do
@@ -34,66 +43,22 @@ function FB:InitializeSettings()
             self.db[key] = value
         end
     end
-end
 
-local function CreateLabel(parent, text, x, y)
-    local label = parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontNormal"
-    )
+    self.db.cooldowns =
+        self.db.cooldowns or {}
 
-    label:SetPoint(
-        "TOPLEFT",
-        parent,
-        "TOPLEFT",
-        x,
-        y
-    )
+    self.db.communityRules =
+        self.db.communityRules or {}
 
-    label:SetText(text)
-
-    return label
-end
-
-local function CreateSection(parent, text, y)
-    local label = CreateLabel(
-        parent, text, 18, y
-    )
-
-    label:SetTextColor(1, 0.82, 0)
-
-    local line = parent:CreateTexture(
-        nil,
-        "ARTWORK"
-    )
-
-    line:SetColorTexture(
-        0.7, 0.7, 0.7, 0.25
-    )
-
-    line:SetPoint(
-        "TOPLEFT",
-        parent,
-        "TOPLEFT",
-        18,
-        y - 20
-    )
-
-    line:SetPoint(
-        "TOPRIGHT",
-        parent,
-        "TOPRIGHT",
-        -18,
-        y - 20
-    )
-
-    line:SetHeight(1)
-
-    return label
+    self.db.communityAuras =
+        self.db.communityAuras or {}
 end
 
 function FB:ApplySetting(key, value)
+    if self.Settings.refreshing then
+        return
+    end
+
     self.db[key] = value
 
     if key == "compactMode" then
@@ -104,6 +69,13 @@ function FB:ApplySetting(key, value)
     elseif key == "showMinimap" then
         if self.UpdateMinimapVisibility then
             self:UpdateMinimapVisibility()
+
+        elseif self.Minimap
+            and self.Minimap.button then
+
+            self.Minimap.button:SetShown(
+                value
+            )
         end
 
     elseif key == "networkEnabled" then
@@ -117,12 +89,27 @@ function FB:ApplySetting(key, value)
             end
         end
 
-    elseif key == "uiHidden" then
-        if self.UI and self.UI.frame then
-            if value then
-                self.UI.frame:Hide()
-            else
-                self.UI.frame:Show()
+    elseif key == "broadcastEnabled" then
+        if not value and self.Broadcast then
+            self.Broadcast.queue = {}
+        end
+
+    elseif key == "enabled" then
+        if not value then
+            if self.Broadcast then
+                self.Broadcast.queue = {}
+            end
+
+            if self.NPC then
+                self.NPC.pending = {}
+            end
+
+            if self.Tracker then
+                self.Tracker.pending = {}
+            end
+
+            if self.Live then
+                self.Live.announcements = {}
             end
         end
     end
@@ -132,15 +119,83 @@ function FB:ApplySetting(key, value)
     end
 end
 
-function FB:CreateSettingsCheckbox(
-    parent, key, label, x, y
+function FB:CreateSettingsHeading(
+    parent,
+    text,
+    y
 )
-    local checkbox = CreateFrame(
-        "CheckButton",
-        "ForeverBuffsOption_" .. key,
+    local heading =
+        parent:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontNormal"
+        )
+
+    heading:SetPoint(
+        "TOPLEFT",
         parent,
-        "UICheckButtonTemplate"
+        "TOPLEFT",
+        12,
+        -y
     )
+
+    heading:SetText(text)
+
+    heading:SetTextColor(
+        1,
+        0.82,
+        0.25
+    )
+
+    return heading
+end
+
+function FB:CreateSettingsDescription(
+    parent,
+    text,
+    y
+)
+    local description =
+        parent:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlightSmall"
+        )
+
+    description:SetPoint(
+        "TOPLEFT",
+        parent,
+        "TOPLEFT",
+        12,
+        -y
+    )
+
+    description:SetWidth(340)
+    description:SetJustifyH("LEFT")
+    description:SetText(text)
+
+    description:SetTextColor(
+        0.75,
+        0.75,
+        0.75
+    )
+
+    return description
+end
+
+function FB:CreateSettingsCheckbox(
+    parent,
+    key,
+    label,
+    y
+)
+    local checkbox =
+        CreateFrame(
+            "CheckButton",
+            nil,
+            parent,
+            "UICheckButtonTemplate"
+        )
 
     checkbox:SetSize(24, 24)
 
@@ -148,77 +203,75 @@ function FB:CreateSettingsCheckbox(
         "TOPLEFT",
         parent,
         "TOPLEFT",
-        x,
-        y
+        12,
+        -y
     )
 
-    local text = checkbox:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-    )
+    local text =
+        checkbox:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlight"
+        )
 
     text:SetPoint(
         "LEFT",
         checkbox,
         "RIGHT",
-        3,
+        4,
         0
     )
 
     text:SetText(label)
 
+    checkbox:SetChecked(
+        self.db[key] == true
+    )
+
     checkbox:SetScript(
         "OnClick",
-        function(self)
-            if FB.Settings.refreshing then
-                return
-            end
-
+        function(control)
             FB:ApplySetting(
                 key,
-                self:GetChecked() and true or false
+                control:GetChecked()
+                    and true
+                    or false
             )
         end
     )
 
-    self.Settings.controls[key] = {
-        type = "checkbox",
-        widget = checkbox,
-    }
+    self.Settings.controls[key] =
+        checkbox
 
     return checkbox
 end
 
 function FB:CreateSettingsSlider(
-    parent, key, label, minimum,
-    maximum, step, y
+    parent,
+    key,
+    label,
+    minimum,
+    maximum,
+    step,
+    y
 )
-    local title = CreateLabel(
-        parent,
-        label,
-        24,
-        y
-    )
-
-    title:SetTextColor(1, 1, 1)
-
-    local slider = CreateFrame(
-        "Slider",
-        "ForeverBuffsSlider_" .. key,
-        parent,
-        "OptionsSliderTemplate"
-    )
+    local slider =
+        CreateFrame(
+            "Slider",
+            "ForeverBuffsSettings_" .. key,
+            parent,
+            "OptionsSliderTemplate"
+        )
 
     slider:SetPoint(
         "TOPLEFT",
         parent,
         "TOPLEFT",
-        28,
-        y - 22
+        18,
+        -y
     )
 
-    slider:SetSize(320, 18)
+    slider:SetSize(300, 18)
 
     slider:SetMinMaxValues(
         minimum,
@@ -231,110 +284,298 @@ function FB:CreateSettingsSlider(
         slider:SetObeyStepOnDrag(true)
     end
 
-    local name = slider:GetName()
+    local name =
+        slider:GetName()
 
-    local low = _G[name .. "Low"]
-    local high = _G[name .. "High"]
-    local sliderText = _G[name .. "Text"]
+    local title =
+        _G[name .. "Text"]
+
+    local low =
+        _G[name .. "Low"]
+
+    local high =
+        _G[name .. "High"]
 
     if low then
-        low:SetText(minimum .. "%")
+        low:SetText(
+            math.floor(minimum * 100)
+            .. "%"
+        )
     end
 
     if high then
-        high:SetText(maximum .. "%")
+        high:SetText(
+            math.floor(maximum * 100)
+            .. "%"
+        )
     end
 
-    if sliderText then
-        sliderText:SetText("")
+    slider:SetValue(
+        tonumber(self.db[key])
+        or minimum
+    )
+
+    if title then
+        title:SetText(
+            label
+            .. ": "
+            .. math.floor(
+                slider:GetValue() * 100 + 0.5
+            )
+            .. "%"
+        )
     end
 
-    local valueText =
+    slider:SetScript(
+        "OnValueChanged",
+        function(control, value)
+            if title then
+                title:SetText(
+                    label
+                    .. ": "
+                    .. math.floor(
+                        value * 100 + 0.5
+                    )
+                    .. "%"
+                )
+            end
+
+            if not FB.Settings.refreshing then
+                FB:ApplySetting(
+                    key,
+                    value
+                )
+            end
+        end
+    )
+
+    self.Settings.controls[key] =
+        slider
+
+    return slider
+end
+
+function FB:CreateCooldownInput(
+    parent,
+    buffKey,
+    y
+)
+    local label =
         parent:CreateFontString(
             nil,
             "OVERLAY",
             "GameFontHighlight"
         )
 
-    valueText:SetPoint(
-        "TOPRIGHT",
+    label:SetPoint(
+        "TOPLEFT",
         parent,
-        "TOPRIGHT",
-        -24,
-        y
+        "TOPLEFT",
+        12,
+        -y
     )
 
-    slider:SetScript(
-        "OnValueChanged",
-        function(self, value)
-            value = math.floor(
-                value / step + 0.5
-            ) * step
+    local config =
+        self:GetBuffConfig(buffKey)
 
-            valueText:SetText(
-                value .. "%"
-            )
+    label:SetText(
+        config.shortName
+        or config.name
+    )
 
-            if FB.Settings.refreshing then
-                return
-            end
+    local input =
+        CreateFrame(
+            "EditBox",
+            nil,
+            parent,
+            "InputBoxTemplate"
+        )
 
-            FB:ApplySetting(
-                key,
-                value / 100
-            )
+    input:SetSize(75, 24)
+
+    input:SetPoint(
+        "TOPLEFT",
+        parent,
+        "TOPLEFT",
+        175,
+        -(y - 5)
+    )
+
+    input:SetAutoFocus(false)
+    input:SetMaxLetters(8)
+
+    local hours =
+        parent:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlightSmall"
+        )
+
+    hours:SetPoint(
+        "LEFT",
+        input,
+        "RIGHT",
+        8,
+        0
+    )
+
+    hours:SetText("hours")
+
+    input:SetScript(
+        "OnEscapePressed",
+        function(control)
+            control:ClearFocus()
         end
     )
 
-    self.Settings.controls[key] = {
-        type = "slider",
-        widget = slider,
-        valueText = valueText,
-    }
+    input:SetScript(
+        "OnEnterPressed",
+        function(control)
+            control:ClearFocus()
+            FB:SaveSettings()
+        end
+    )
 
-    return slider
+    self.Settings.cooldownInputs[
+        buffKey
+    ] = input
+
+    return input
 end
 
 function FB:RefreshSettings()
+    if not self.Settings.frame then
+        return
+    end
+
     self.Settings.refreshing = true
 
     for key, control in pairs(
         self.Settings.controls
     ) do
-        if control.type == "checkbox" then
-            control.widget:SetChecked(
+        if key == "scale"
+            or key == "uiOpacity" then
+
+            control:SetValue(
+                tonumber(self.db[key])
+                or 0.50
+            )
+        else
+            control:SetChecked(
                 self.db[key] == true
-            )
-
-        elseif control.type == "slider" then
-            local value = math.floor(
-                (tonumber(self.db[key]) or 0)
-                * 100 + 0.5
-            )
-
-            control.widget:SetValue(value)
-
-            control.valueText:SetText(
-                value .. "%"
             )
         end
     end
 
-    if self.Settings.cooldownInput then
+    for buffKey, input in pairs(
+        self.Settings.cooldownInputs
+    ) do
         local cooldown =
-            self:GetCooldown("onyxia")
+            self:GetCooldown(buffKey)
 
-        self.Settings.cooldownInput:SetText(
-            tostring(
-                math.floor(
-                    (cooldown or 21600)
-                    / 3600 * 100 + 0.5
-                ) / 100
+        if cooldown then
+            input:SetText(
+                string.format(
+                    "%.4g",
+                    cooldown / 3600
+                )
             )
-        )
+        else
+            input:SetText("")
+        end
     end
 
     self.Settings.refreshing = false
+end
+
+function FB:SaveSettings()
+    local pending = {}
+
+    -- Validate every cooldown before
+    -- changing any saved values.
+
+    for buffKey, input in pairs(
+        self.Settings.cooldownInputs
+    ) do
+        local text =
+            input:GetText() or ""
+
+        text = string.gsub(
+            text,
+            "^%s+",
+            ""
+        )
+
+        text = string.gsub(
+            text,
+            "%s+$",
+            ""
+        )
+
+        if text == "" then
+            pending[buffKey] = false
+
+        else
+            local hours =
+                tonumber(text)
+
+            if not hours
+                or hours ~= hours
+                or hours < 0.1
+                or hours > 168 then
+
+                self:Print(
+                    self:GetBuffName(buffKey)
+                    .. ": Enter a cooldown "
+                    .. "between 0.1 and 168 hours, "
+                    .. "or leave blank for default."
+                )
+
+                return false
+            end
+
+            pending[buffKey] =
+                math.floor(
+                    hours * 3600 + 0.5
+                )
+        end
+    end
+
+    for buffKey, value in pairs(
+        pending
+    ) do
+        local previous =
+            self.db.cooldowns[buffKey]
+
+        if value == false then
+            self.db.cooldowns[buffKey] =
+                nil
+        else
+            self.db.cooldowns[buffKey] =
+                value
+        end
+
+        if previous ~=
+            self.db.cooldowns[buffKey]
+            and self.ResetBuffAlerts then
+
+            self:ResetBuffAlerts(buffKey)
+        end
+    end
+
+    if self.UpdateLiveDetection then
+        self:UpdateLiveDetection()
+    end
+
+    if self.UpdateUI then
+        self:UpdateUI()
+    end
+
+    self:RefreshSettings()
+
+    self:Print("Settings saved.")
+
+    return true
 end
 
 function FB:RestoreAppearance()
@@ -343,10 +584,12 @@ function FB:RestoreAppearance()
     self.db.compactMode = true
     self.db.showPersonal = true
     self.db.showSource = true
-    self.db.uiWidth = 250
-    self.db.uiHeight = 165
+    self.db.showMinimap = true
     self.db.locked = false
     self.db.uiHidden = false
+
+    self.db.uiWidth = 280
+    self.db.uiHeight = 220
 
     self.db.position = {
         point = "CENTER",
@@ -355,67 +598,64 @@ function FB:RestoreAppearance()
         y = 0,
     }
 
-    if self.UI and self.UI.frame then
-        local frame = self.UI.frame
-
-        frame:ClearAllPoints()
-
-        frame:SetPoint(
-            "CENTER",
-            UIParent,
-            "CENTER",
-            0,
-            0
-        )
-
-        frame:Show()
+    if self.RestoreUIPosition then
+        self:RestoreUIPosition()
     end
 
     if self.ApplyUISettings then
         self:ApplyUISettings()
+    end
+
+    if self.UpdateMinimapVisibility then
+        self:UpdateMinimapVisibility()
+
+    elseif self.Minimap
+        and self.Minimap.button then
+
+        self.Minimap.button:Show()
     end
 
     self:RefreshSettings()
 
     self:Print(
-        "Appearance defaults restored."
+        "Appearance restored."
     )
 end
 
-function FB:SaveSettings()
-    local input =
-        self.Settings.cooldownInput
+function FB:CreateSettingsButton(
+    parent,
+    label,
+    width,
+    x,
+    y,
+    callback
+)
+    local button =
+        CreateFrame(
+            "Button",
+            nil,
+            parent,
+            "UIPanelButtonTemplate"
+        )
 
-    if input then
-        local hours =
-            tonumber(input:GetText())
+    button:SetSize(width, 26)
 
-        if not hours
-            or hours < 0.1
-            or hours > 48 then
+    button:SetPoint(
+        "TOPLEFT",
+        parent,
+        "TOPLEFT",
+        x,
+        -y
+    )
 
-            self:Print(
-                "Cooldown must be between "
-                .. "0.1 and 48 hours."
-            )
+    button:SetText(label)
 
-            return false
-        end
+    button:SetScript(
+        "OnClick",
+        callback
+    )
 
-        self.db.cooldowns =
-            self.db.cooldowns or {}
-
-        self.db.cooldowns.onyxia =
-            math.floor(hours * 3600)
-    end
-
-    if self.ApplyUISettings then
-        self:ApplyUISettings()
-    end
-
-    self:Print("Settings saved.")
-
-    return true
+    return button
 end
 
 function FB:CreateSettings()
@@ -425,77 +665,106 @@ function FB:CreateSettings()
 
     self:InitializeSettings()
 
-    local frame = CreateFrame(
-        "Frame",
-        "ForeverBuffsSettingsFrame",
-        UIParent
-    )
+    local frame =
+        CreateFrame(
+            "Frame",
+            "ForeverBuffsSettingsFrame",
+            UIParent
+        )
 
     self.Settings.frame = frame
 
-    frame:SetSize(380, 680)
-    frame:SetPoint("CENTER")
+    frame:SetSize(420, 620)
+
+    frame:SetPoint(
+        "CENTER",
+        UIParent,
+        "CENTER"
+    )
+
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
 
-    frame:SetScript(
-        "OnDragStart",
-        function(self)
-            self:StartMoving()
-        end
-    )
-
-    frame:SetScript(
-        "OnDragStop",
-        function(self)
-            self:StopMovingOrSizing()
-        end
-    )
-
-    local background =
+    frame.background =
         frame:CreateTexture(
             nil,
             "BACKGROUND"
         )
 
-    background:SetAllPoints(frame)
+    frame.background:SetAllPoints()
 
-    background:SetColorTexture(
-        0.025,
-        0.025,
-        0.025,
-        0.96
+    frame.background:SetColorTexture(
+        0.035,
+        0.035,
+        0.035,
+        0.97
     )
 
-    local title = CreateLabel(
-        frame,
-        "ForeverBuffs Settings",
-        18,
-        -16
+    frame.header =
+        CreateFrame(
+            "Frame",
+            nil,
+            frame
+        )
+
+    frame.header:SetPoint("TOPLEFT")
+    frame.header:SetPoint("TOPRIGHT")
+    frame.header:SetHeight(36)
+    frame.header:EnableMouse(true)
+
+    frame.header:RegisterForDrag(
+        "LeftButton"
     )
 
-    title:SetFont(
-        "Fonts\\FRIZQT__.TTF",
-        18,
-        ""
+    frame.header:SetScript(
+        "OnDragStart",
+        function()
+            frame:StartMoving()
+        end
     )
 
-    local close = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelCloseButton"
+    frame.header:SetScript(
+        "OnDragStop",
+        function()
+            frame:StopMovingOrSizing()
+        end
     )
+
+    local title =
+        frame.header:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontNormalLarge"
+        )
+
+    title:SetPoint(
+        "LEFT",
+        frame.header,
+        "LEFT",
+        14,
+        0
+    )
+
+    title:SetText(
+        "ForeverBuffs Settings"
+    )
+
+    local close =
+        CreateFrame(
+            "Button",
+            nil,
+            frame,
+            "UIPanelCloseButton"
+        )
 
     close:SetPoint(
         "TOPRIGHT",
         frame,
         "TOPRIGHT",
-        0,
-        0
+        -2,
+        -2
     )
 
     close:SetScript(
@@ -505,329 +774,374 @@ function FB:CreateSettings()
         end
     )
 
-    -- Appearance
+    local scroll =
+        CreateFrame(
+            "ScrollFrame",
+            "ForeverBuffsSettingsScroll",
+            frame,
+            "UIPanelScrollFrameTemplate"
+        )
 
-    CreateSection(
+    scroll:SetPoint(
+        "TOPLEFT",
         frame,
-        "APPEARANCE",
-        -48
+        "TOPLEFT",
+        10,
+        -42
     )
 
-    self:CreateSettingsSlider(
+    scroll:SetPoint(
+        "BOTTOMRIGHT",
         frame,
+        "BOTTOMRIGHT",
+        -30,
+        48
+    )
+
+    local content =
+        CreateFrame(
+            "Frame",
+            nil,
+            scroll
+        )
+
+    content:SetSize(365, 1100)
+
+    scroll:SetScrollChild(content)
+
+    frame.content = content
+
+    local y = 10
+
+    local function heading(text)
+        FB:CreateSettingsHeading(
+            content,
+            text,
+            y
+        )
+
+        y = y + 26
+    end
+
+    local function checkbox(key, text)
+        FB:CreateSettingsCheckbox(
+            content,
+            key,
+            text,
+            y
+        )
+
+        y = y + 28
+    end
+
+    heading("General")
+
+    checkbox(
+        "enabled",
+        "Enable ForeverBuffs"
+    )
+
+    y = y + 10
+
+    heading("Appearance")
+
+    checkbox(
+        "compactMode",
+        "Compact mode"
+    )
+
+    checkbox(
+        "showPersonal",
+        "Show personal buff timers"
+    )
+
+    checkbox(
+        "showSource",
+        "Show timer source in full mode"
+    )
+
+    checkbox(
+        "showMinimap",
+        "Show minimap button"
+    )
+
+    checkbox(
+        "locked",
+        "Lock main window"
+    )
+
+    checkbox(
+        "uiHidden",
+        "Hide main window"
+    )
+
+    y = y + 22
+
+    self:CreateSettingsSlider(
+        content,
         "scale",
         "Window scale",
-        50,
-        150,
-        5,
-        -82
+        0.50,
+        1.50,
+        0.05,
+        y
     )
 
+    y = y + 56
+
     self:CreateSettingsSlider(
-        frame,
+        content,
         "uiOpacity",
         "Background opacity",
         0,
-        100,
-        5,
-        -142
+        1,
+        0.05,
+        y
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
-        "compactMode",
-        "Compact mode",
-        18,
-        -202
-    )
+    y = y + 56
 
-    self:CreateSettingsCheckbox(
-        frame,
-        "locked",
-        "Lock window",
-        195,
-        -202
-    )
+    heading("Notifications")
 
-    self:CreateSettingsCheckbox(
-        frame,
-        "showPersonal",
-        "Show personal timer",
-        18,
-        -230
-    )
-
-    self:CreateSettingsCheckbox(
-        frame,
-        "showSource",
-        "Show data source",
-        195,
-        -230
-    )
-
-    self:CreateSettingsCheckbox(
-        frame,
-        "showMinimap",
-        "Show minimap button",
-        18,
-        -258
-    )
-
-    self:CreateSettingsCheckbox(
-        frame,
-        "uiHidden",
-        "Hide main window",
-        195,
-        -258
-    )
-
-    -- Notifications
-
-    CreateSection(
-        frame,
-        "NOTIFICATIONS",
-        -300
-    )
-
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
         "chatAlerts",
-        "Chat alerts",
-        18,
-        -332
+        "Chat notifications"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
-        "soundAlerts",
-        "Sound alerts",
-        195,
-        -332
-    )
-
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
         "screenAlerts",
-        "Screen alerts",
-        18,
-        -360
+        "Screen notifications"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
+        "soundAlerts",
+        "Sound notifications"
+    )
+
+    checkbox(
         "incomingAlerts",
-        "Incoming buff alerts",
-        195,
-        -360
+        "Incoming world buff alerts"
     )
 
-    -- Network
-
-    CreateSection(
-        frame,
-        "TRACKING & NETWORK",
-        -400
+    checkbox(
+        "confirmedAlerts",
+        "Confirmed drop alerts"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
-        "enabled",
-        "Enable tracking",
-        18,
-        -432
+    checkbox(
+        "reportedAlerts",
+        "Reported drop alerts"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
+        "cooldownAlerts",
+        "Estimated cooldown reminders"
+    )
+
+    y = y + 10
+
+    heading("Communication Network")
+
+    checkbox(
         "syncEnabled",
-        "Player sync",
-        195,
-        -432
+        "Enable timer synchronization"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
         "networkEnabled",
-        "Realm network",
-        18,
-        -460
+        "Join faction communication network"
     )
 
-    self:CreateSettingsCheckbox(
-        frame,
+    checkbox(
         "broadcastEnabled",
-        "Live broadcasts",
-        195,
-        -460
+        "Broadcast detected announcements"
     )
 
-    local networkNote = CreateLabel(
-        frame,
-        "Realm network is experimental.",
-        24,
-        -494
+    self:CreateSettingsDescription(
+        content,
+        "Network participation is optional. "
+        .. "Remote reports are not locally "
+        .. "confirmed world buff drops.",
+        y
     )
 
-    networkNote:SetTextColor(
-        0.65, 0.65, 0.65
+    y = y + 48
+
+    heading("World Buff Cooldowns")
+
+    self:CreateSettingsDescription(
+        content,
+        "Enter estimated cooldowns in hours. "
+        .. "Leave blank to restore the default. "
+        .. "Unknown cooldowns remain unknown.",
+        y
     )
 
-    -- Cooldown
+    y = y + 48
 
-    CreateSection(
-        frame,
-        "COOLDOWN ESTIMATE",
-        -520
-    )
+    for _, buffKey in ipairs(
+        self:GetAvailableBuffs()
+    ) do
+        self:CreateCooldownInput(
+            content,
+            buffKey,
+            y
+        )
 
-    CreateLabel(
-        frame,
-        "Onyxia cooldown (hours):",
-        24,
-        -554
-    )
+        y = y + 34
+    end
 
-    local input = CreateFrame(
-        "EditBox",
-        "ForeverBuffsCooldownInput",
-        frame,
-        "InputBoxTemplate"
-    )
+    y = y + 12
 
-    input:SetSize(75, 24)
+    if self.faction == "Alliance" then
+        heading("Alliance Configuration")
 
-    input:SetPoint(
-        "TOPRIGHT",
-        frame,
-        "TOPRIGHT",
-        -24,
-        -548
-    )
+        self:CreateSettingsDescription(
+            content,
+            "Configure your faction's world buffs "
+            .. "using captured NPC dialogue "
+            .. "and personal buff data.",
+            y
+        )
 
-    input:SetAutoFocus(false)
+        y = y + 48
 
-    input:SetScript(
-        "OnEscapePressed",
-        function(self)
-            self:ClearFocus()
+        self:CreateSettingsButton(
+            content,
+            "Alliance Setup",
+            160,
+            12,
+            y,
+            function()
+                if FB.OpenCommunitySetup then
+                    FB:OpenCommunitySetup()
+
+                elseif FB.ShowNPCSetup then
+                    FB:ShowNPCSetup()
+                end
+            end
+        )
+
+        y = y + 38
+    end
+
+    heading("Diagnostics")
+
+    self:CreateSettingsButton(
+        content,
+        "Test Incoming",
+        150,
+        12,
+        y,
+        function()
+            FB:TestAlert("incoming")
         end
     )
 
-    input:SetScript(
-        "OnEnterPressed",
-        function(self)
-            self:ClearFocus()
-            FB:SaveSettings()
+    self:CreateSettingsButton(
+        content,
+        "Test Confirmed",
+        150,
+        170,
+        y,
+        function()
+            FB:TestAlert("confirmed")
         end
     )
 
-    self.Settings.cooldownInput = input
+    y = y + 34
 
-    local cooldownNote = CreateLabel(
-        frame,
-        "Estimated cooldown; not server verified.",
-        24,
-        -582
+    self:CreateSettingsButton(
+        content,
+        "Network Status",
+        150,
+        12,
+        y,
+        function()
+            if FB.ShowBroadcastStatus then
+                FB:ShowBroadcastStatus()
+            end
+        end
     )
 
-    cooldownNote:SetTextColor(
-        0.65, 0.65, 0.65
+    self:CreateSettingsButton(
+        content,
+        "NPC Status",
+        150,
+        170,
+        y,
+        function()
+            if FB.ShowNPCStatus then
+                FB:ShowNPCStatus()
+            end
+        end
     )
 
-    -- Buttons
+    y = y + 34
 
-    local reset = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelButtonTemplate"
-    )
-
-    reset:SetSize(112, 26)
-    reset:SetText("Reset UI")
-
-    reset:SetPoint(
-        "BOTTOMLEFT",
-        frame,
-        "BOTTOMLEFT",
-        14,
-        18
-    )
-
-    reset:SetScript(
-        "OnClick",
+    self:CreateSettingsButton(
+        content,
+        "Restore Appearance",
+        190,
+        12,
+        y,
         function()
             FB:RestoreAppearance()
         end
     )
 
-    local test = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelButtonTemplate"
-    )
+    y = y + 48
 
-    test:SetSize(112, 26)
-    test:SetText("Test Alert")
+    content:SetHeight(y)
 
-    test:SetPoint(
+    local save =
+        CreateFrame(
+            "Button",
+            nil,
+            frame,
+            "UIPanelButtonTemplate"
+        )
+
+    save:SetSize(160, 28)
+
+    save:SetPoint(
         "BOTTOM",
         frame,
         "BOTTOM",
         0,
-        18
+        10
     )
 
-    test:SetScript(
-        "OnClick",
-        function()
-            if FB.TestBroadcastAlert then
-                FB:TestBroadcastAlert()
-            elseif FB.TestAlert then
-                FB:TestAlert()
-            end
-        end
-    )
-
-    local save = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelButtonTemplate"
-    )
-
-    save:SetSize(112, 26)
-    save:SetText("Save & Close")
-
-    save:SetPoint(
-        "BOTTOMRIGHT",
-        frame,
-        "BOTTOMRIGHT",
-        -14,
-        18
-    )
+    save:SetText("Save Settings")
 
     save:SetScript(
         "OnClick",
         function()
-            if FB:SaveSettings() then
-                frame:Hide()
-            end
+            FB:SaveSettings()
+        end
+    )
+
+    frame:SetScript(
+        "OnShow",
+        function()
+            FB:RefreshSettings()
         end
     )
 
     frame:Hide()
-
-    self:RefreshSettings()
 end
 
 function FB:ToggleSettings()
+    if not self.initialized then
+        return
+    end
+
     if not self.Settings.frame then
         self:CreateSettings()
     end
 
-    local frame = self.Settings.frame
+    local frame =
+        self.Settings.frame
 
     if frame:IsShown() then
         frame:Hide()
@@ -842,9 +1156,7 @@ SLASH_FOREVERBUFFSSETTINGS1 =
 
 SlashCmdList["FOREVERBUFFSSETTINGS"] =
     function()
-        if FB.initialized then
-            FB:ToggleSettings()
-        end
+        FB:ToggleSettings()
     end
 
 local frame = CreateFrame("Frame")
@@ -856,6 +1168,8 @@ frame:SetScript(
     function()
         if FB.initialized then
             FB:InitializeSettings()
+            FB:CreateSettings()
         end
     end
 )
+
