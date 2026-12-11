@@ -899,7 +899,7 @@ function FB:CreateCommunitySetup()
     end
 
     local title =
-        label("ForeverBuffs - Alliance Setup", 18)
+        label("ForeverBuffRadar - Alliance Setup", 18)
 
     title:SetTextColor(
         1, 0.82, 0.25

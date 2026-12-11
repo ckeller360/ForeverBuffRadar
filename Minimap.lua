@@ -55,7 +55,7 @@ function FB:ShowMinimapTooltip()
     GameTooltip:ClearLines()
 
     GameTooltip:AddLine(
-        "ForeverBuffs",
+        "ForeverBuffRadar",
         1, 0.82, 0
     )
 

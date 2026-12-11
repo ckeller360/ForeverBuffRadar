@@ -951,7 +951,7 @@ function FB:CreateUI()
     )
 
     frame.title:SetText(
-        "ForeverBuffs"
+        "ForeverBuffRadar"
     )
 
     frame.title:SetTextColor(

@@ -760,7 +760,7 @@ function FB:CreateSettings()
     )
 
     title:SetText(
-        "ForeverBuffs Settings"
+        "ForeverBuffRadar Settings"
     )
 
     local close =
@@ -850,7 +850,7 @@ function FB:CreateSettings()
 
     checkbox(
         "enabled",
-        "Enable ForeverBuffs"
+        "Enable ForeverBuffRadar"
     )
 
     y = y + 10

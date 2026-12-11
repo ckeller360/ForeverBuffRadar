@@ -292,7 +292,7 @@ function FB:ShowCompatibilityReport()
     self:RunCompatibilityCheck()
 
     self:Print(
-        "ForeverBuffs compatibility report:"
+        "ForeverBuffRadar compatibility report:"
     )
 
     self:ShowClientInformation()

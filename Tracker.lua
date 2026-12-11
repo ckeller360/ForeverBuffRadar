@@ -729,7 +729,7 @@ function FB:ShowStatus()
     self:ScanPersonalBuffs()
 
     self:Print(
-        "ForeverBuffs v"
+        "ForeverBuffRadar v"
         .. tostring(self.version)
     )
 

@@ -3,8 +3,8 @@ ForeverBuffs = ForeverBuffs or {}
 
 local FB = ForeverBuffs
 
-FB.name = "ForeverBuffs"
-FB.version = "0.1.1"
+FB.name = "ForeverBuffRadar"
+FB.version = "0.1.2"
 FB.initialized = false
 
 FB.defaults = {
@@ -129,7 +129,7 @@ end
 
 function FB:Print(message)
     local text =
-        "|cFFFFD700[ForeverBuffs]|r "
+        "|cFFFFD700[ForeverBuffRadar]|r "
         .. tostring(message)
 
     if DEFAULT_CHAT_FRAME
@@ -419,8 +419,8 @@ function FB:SetEnabled(enabled)
 
     self:Print(
         enabled
-        and "ForeverBuffs enabled."
-        or "ForeverBuffs disabled."
+        and "ForeverBuffRadar enabled."
+        or "ForeverBuffRadar disabled."
     )
 end
 
@@ -453,7 +453,7 @@ end
 
 function FB:ShowHelp()
     self:Print(
-        "----- ForeverBuffs Commands -----"
+        "----- ForeverBuffRadar Commands -----"
     )
 
     self:Print(

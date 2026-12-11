@@ -1,12 +1,12 @@
-# ForeverBuffs
+# ForeverBuffRadar
 
-Beta 0.1.1 | WoW Forever | Creator: Pecirous
+Beta 0.1.2 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
 ## Installation
-1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffs`, with `ForeverBuffs.toc` directly inside it.
-2. Enable ForeverBuffs on the character selection AddOns screen. Log in or `/reload`.
+1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffRadar`, with `ForeverBuffRadar.toc` directly inside it.
+2. Enable ForeverBuffRadar on the character selection AddOns screen. Log in or `/reload`.
 3. Run `/fbdiag` and `/fbsettings`. Enable the optional faction network if you want player reports. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
 
 ## Commands
@@ -32,11 +32,11 @@ Horde: Rallying Cry of the Dragonslayer and Warchief's Blessing. Alliance: Drago
 
 Sorry! As you know, Horde players can't create Alliance toons on a PvP server, so you'll have to configure this yourselves! <3
 
-I've included instructions to make things as easy as possible. Any feedback, screenshots, or buff data you provide will help make ForeverBuffs better for everyone.
+I've included instructions to make things as easy as possible. Any feedback, screenshots, or buff data you provide will help make ForeverBuffRadar better for everyone.
 
 Thanks for supporting the project!
 
-— Pecirous, Creator of ForeverBuffs
+— Pecirous, Creator of ForeverBuffRadar
 
 ## Beta testing
 Run `/fbdiag`, test alerts in settings, toggle the addon off/on, reload, check minimap and settings, and test network reception with a second independent player outside the capital. Record actual NPC announcements and aura timing. Do not treat a submitted network message as proof of delivery. Alliance rules, actual cooldowns and layer behavior remain unverified on the live server.
@@ -46,3 +46,6 @@ All Rights Reserved. Free to download, install and use for personal gameplay; se
 ## World buff cast bar
 
 Use `/fbcast test` for a local preview, drag to move, `/fbcast lock` or `unlock`, `/fbcast scale 0.5-1.5`, `/fbcast reset`, or `on`/`off`. Onyxia uses an unverified eight-second estimate from announcement to release; other buffs show an awaiting-drop bar. Green indicates a recent locally confirmed drop. Remote reports are not confirmations.
+
+## Upgrading from ForeverBuffs
+Disable or remove the old addon folder before enabling ForeverBuffRadar. With the game closed, back up your SavedVariables files. To migrate settings, copy the account SavedVariables file `ForeverBuffs.lua` to `ForeverBuffRadar.lua` (do not overwrite an existing new file without a backup). The internal saved variable and network protocol names remain unchanged.

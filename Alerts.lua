@@ -414,7 +414,7 @@ function FB:TestAlert(alertType, buffKey)
 
     if not self.db.enabled then
         self:Print(
-            "Enable ForeverBuffs "
+            "Enable ForeverBuffRadar "
             .. "before testing alerts."
         )
 
