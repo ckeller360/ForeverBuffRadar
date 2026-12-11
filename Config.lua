@@ -26,6 +26,7 @@ FB.Config = {
             "nefarian",
             "rend blackhand",
             "warchief's blessing",
+            "might of stormwind",
         },
     },
 }
@@ -42,8 +43,11 @@ FB.Buffs = {
 
         spellID = 22888,
 
-        duration = 7200,
+        spellIDs = {
+            22888,
+        },
 
+        duration = 7200,
         cooldown = 21600,
         cooldownVerified = false,
 
@@ -75,9 +79,11 @@ FB.Buffs = {
 
         spellID = 16609,
 
-        duration = 3600,
+        spellIDs = {
+            16609,
+        },
 
-        -- Unknown until verified on Forever.
+        duration = 3600,
         cooldown = nil,
         cooldownVerified = false,
 
@@ -99,17 +105,76 @@ FB.Buffs = {
             b = 0.25,
         },
     },
+
+    stormwind = {
+        name = "Might of Stormwind",
+        shortName = "Stormwind",
+
+        buffName = "Might of Stormwind",
+
+        -- Candidate spell IDs.
+        -- Actual client aura requires testing.
+
+        spellID = 460940,
+
+        spellIDs = {
+            460939,
+            460940,
+            1304678,
+        },
+
+        auraVerified = false,
+
+        duration = 3600,
+        cooldown = nil,
+        cooldownVerified = false,
+
+        icon =
+            "Interface\\Icons\\Spell_Arcane_TeleportStormWind",
+
+        cities = {
+            Alliance = "Stormwind City",
+        },
+
+        factions = {
+            Horde = false,
+            Alliance = true,
+        },
+
+        color = {
+            r = 0.25,
+            g = 0.50,
+            b = 1,
+        },
+    },
 }
 
 FB.BuffOrder = {
     "onyxia",
     "warchief",
+    "stormwind",
 }
 
--- NPC dialogue captured on WoW Forever.
--- Announcement text is observed.
--- Exact buff application timing remains
--- subject to in-game verification.
+-- Candidate distribution locations.
+-- These are not verified NPC source locations.
+
+FB.BuffDistributionZones = {
+    Horde = {
+        "Orgrimmar",
+        "Razor Hill",
+        "The Crossroads",
+    },
+
+    Alliance = {
+        "Stormwind City",
+        "Goldshire",
+        "Lakeshire",
+        "Sentinel Hill",
+    },
+}
+
+-- Observed NPC dialogue from WoW Forever.
+-- Alliance rules require actual captures.
 
 FB.AnnouncementRules = {
     Horde = {
@@ -296,6 +361,39 @@ function FB:GetBuffBySpellID(spellID)
         if buff.spellID == spellID then
             return buffKey, buff
         end
+
+        if buff.spellIDs then
+            for _, candidateID in ipairs(
+                buff.spellIDs
+            ) do
+                if candidateID == spellID then
+                    return buffKey, buff
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+function FB:GetBuffByName(name)
+    if type(name) ~= "string" then
+        return nil
+    end
+
+    name = string.lower(name)
+
+    for _, buffKey in ipairs(
+        self.BuffOrder
+    ) do
+        local buff =
+            self.Buffs[buffKey]
+
+        if string.lower(buff.buffName)
+            == name then
+
+            return buffKey, buff
+        end
     end
 
     return nil
@@ -303,6 +401,12 @@ end
 
 function FB:GetAnnouncementRules()
     return self.AnnouncementRules[
+        self.faction
+    ] or {}
+end
+
+function FB:GetDistributionZones()
+    return self.BuffDistributionZones[
         self.faction
     ] or {}
 end
@@ -335,3 +439,4 @@ function FB:FormatTime(seconds)
         remaining
     )
 end
+
