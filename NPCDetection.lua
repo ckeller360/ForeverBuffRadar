@@ -2,10 +2,13 @@
 local FB = ForeverBuffs
 
 FB.NPC = {
-    maxHistory = 200,
+    maxHistory = 300,
     lastCapture = {},
-    pending = nil,
+    pending = {},
     debug = false,
+    captured = 0,
+    candidates = 0,
+    verified = 0,
 
     candidateNPCs = {
         Horde = {
@@ -24,36 +27,75 @@ FB.NPC = {
         Horde = {},
         Alliance = {},
     },
+
+    candidatePhrases = {
+        "onyxia",
+        "nefarian",
+        "dragonslayer",
+        "dragon slayer",
+        "black dragonflight",
+        "head of the dragon",
+        "rallying cry",
+        "warchief's blessing",
+        "rend blackhand",
+    },
 }
 
 function FB:InitializeNPCDetection()
     self.db.npcHistory =
         self.db.npcHistory or {}
 
-    self.db.npcDebug =
-        self.db.npcDebug or false
+    if self.db.npcDebug == nil then
+        self.db.npcDebug = false
+    end
+
+    self.NPC.debug =
+        self.db.npcDebug
 end
 
-function FB:IsInBuffCity()
-    local zone = GetRealZoneText
-        and GetRealZoneText() or ""
+local function NormalizeText(value)
+    if type(value) ~= "string" then
+        return ""
+    end
 
-    local city = self:GetBuffCity("onyxia")
+    value = string.lower(value)
 
-    return city ~= nil and zone == city
+    value = string.gsub(
+        value,
+        "%s+",
+        " "
+    )
+
+    value = string.match(
+        value,
+        "^%s*(.-)%s*$"
+    )
+
+    return value
+end
+
+function FB:IsInBuffCity(buffKey)
+    local city =
+        self:GetBuffCity(buffKey or "onyxia")
+
+    local zone =
+        GetRealZoneText()
+        or GetZoneText()
+        or ""
+
+    return NormalizeText(city)
+        == NormalizeText(zone)
 end
 
 function FB:IsCandidateNPC(sender)
-    if type(sender) ~= "string" then
-        return false
-    end
-
-    local candidates =
+    local names =
         self.NPC.candidateNPCs[self.faction]
         or {}
 
-    for _, name in ipairs(candidates) do
-        if sender == name then
+    sender = NormalizeText(sender)
+
+    for _, name in ipairs(names) do
+        if sender == NormalizeText(name) then
             return true
         end
     end
@@ -62,39 +104,75 @@ function FB:IsCandidateNPC(sender)
 end
 
 function FB:IdentifyAnnouncement(message)
-    if type(message) ~= "string" then
-        return nil
-    end
-
-    local text = string.lower(message)
-
-    if string.find(text, "onyxia", 1, true) then
-        return "onyxia"
-    end
-
-    if string.find(text, "nefarian", 1, true) then
-        return "nefarian"
-    end
+    local text = NormalizeText(message)
 
     if string.find(
+        text, "onyxia", 1, true
+    ) then
+        return "onyxia"
+
+    elseif string.find(
+        text, "nefarian", 1, true
+    ) then
+        return "nefarian"
+
+    elseif string.find(
         text, "dragonslayer", 1, true
+    ) or string.find(
+        text, "dragon slayer", 1, true
     ) then
         return "dragonslayer"
+
+    elseif string.find(
+        text, "warchief's blessing", 1, true
+    ) or string.find(
+        text, "rend blackhand", 1, true
+    ) then
+        return "warchief"
     end
 
     return nil
 end
 
+function FB:ContainsCandidatePhrase(message)
+    local text = NormalizeText(message)
+
+    for _, phrase in ipairs(
+        self.NPC.candidatePhrases
+    ) do
+        if string.find(
+            text,
+            phrase,
+            1,
+            true
+        ) then
+            return true
+        end
+    end
+
+    return false
+end
+
 function FB:MatchVerifiedAnnouncement(
-    message, sender
+    sender,
+    message
 )
     local rules =
-        self.NPC.verifiedAnnouncements[self.faction]
-        or {}
+        self.NPC.verifiedAnnouncements[
+            self.faction
+        ] or {}
+
+    local normalizedSender =
+        NormalizeText(sender)
+
+    local normalizedMessage =
+        NormalizeText(message)
 
     for _, rule in ipairs(rules) do
-        if sender == rule.sender
-            and message == rule.message then
+        if normalizedSender
+            == NormalizeText(rule.sender)
+            and normalizedMessage
+            == NormalizeText(rule.message) then
 
             return rule
         end
@@ -103,169 +181,358 @@ function FB:MatchVerifiedAnnouncement(
     return nil
 end
 
+function FB:SaveNPCHistory(entry)
+    self.db.npcHistory =
+        self.db.npcHistory or {}
+
+    table.insert(
+        self.db.npcHistory,
+        entry
+    )
+
+    while #self.db.npcHistory
+        > self.NPC.maxHistory do
+
+        table.remove(
+            self.db.npcHistory,
+            1
+        )
+    end
+end
+
 function FB:CaptureNPCMessage(
-    message, sender, eventName
+    message,
+    sender,
+    event
 )
     if not self.initialized
-        or not self.db.enabled
-        or not self:IsInBuffCity() then
+        or not self.db.enabled then
 
         return
     end
 
     if type(message) ~= "string"
-        or type(sender) ~= "string" then
+        or message == "" then
 
         return
     end
 
-    local now = self:GetCurrentTime()
+    sender = sender or "Unknown"
 
-    local identity =
-        self:IdentifyAnnouncement(message)
+    local zone =
+        GetRealZoneText()
+        or GetZoneText()
+        or "Unknown"
 
-    local candidate =
+    local inCity =
+        self:IsInBuffCity("onyxia")
+
+    local candidateNPC =
         self:IsCandidateNPC(sender)
 
-    local verified =
-        self:MatchVerifiedAnnouncement(
-            message, sender
+    local candidatePhrase =
+        self:ContainsCandidatePhrase(
+            message
         )
 
-    if not candidate
-        and not identity
-        and not verified
-        and not self.db.npcDebug then
+    local identity =
+        self:IdentifyAnnouncement(
+            message
+        )
 
+    local verifiedRule =
+        self:MatchVerifiedAnnouncement(
+            sender,
+            message
+        )
+
+    local shouldCapture =
+        verifiedRule ~= nil
+        or candidateNPC
+        or candidatePhrase
+        or (
+            self.NPC.debug
+            and inCity
+        )
+
+    if not shouldCapture then
         return
     end
 
-    local key = sender .. ":" .. message
-    local last = self.NPC.lastCapture[key]
+    local key =
+        NormalizeText(sender)
+        .. ":"
+        .. NormalizeText(message)
 
-    if last and now - last < 10 then
+    local now = time()
+
+    local previous =
+        self.NPC.lastCapture[key]
+
+    if previous
+        and now - previous < 10 then
+
         return
     end
 
     self.NPC.lastCapture[key] = now
 
-    self.db.npcHistory =
-        self.db.npcHistory or {}
-
-    local history = self.db.npcHistory
-
-    history[#history + 1] = {
+    local entry = {
         timestamp = now,
         sender = sender,
         message = message,
-        event = eventName,
+        event = event,
         faction = self.faction,
-        zone = GetRealZoneText(),
-        identity = identity or "unknown",
-        verified = verified ~= nil,
+        zone = zone,
+        realm = GetRealmName()
+            or "Unknown",
+        identity = identity
+            or "unknown",
+        verified = false,
+        candidateNPC = candidateNPC,
+        candidatePhrase = candidatePhrase,
+        inBuffCity = inCity,
     }
 
-    while #history > self.NPC.maxHistory do
-        table.remove(history, 1)
+    if self.GetCurrentLayer then
+        entry.layer =
+            self:GetCurrentLayer()
+            or "Unknown"
+    else
+        entry.layer = "Unknown"
     end
 
-    if self.db.npcDebug then
-        self:Print(
-            "NPC: " .. sender
-            .. " - " .. message
-        )
+    self.NPC.captured =
+        self.NPC.captured + 1
+
+    if candidateNPC
+        or candidatePhrase then
+
+        self.NPC.candidates =
+            self.NPC.candidates + 1
     end
 
-    if verified then
-        self.NPC.pending = {
-            buff = verified.buff,
+    -- Only exact, verified announcements
+    -- can initiate automatic broadcasts.
+
+    if verifiedRule
+        and inCity
+        and verifiedRule.buffKey
+        and self:GetBuffConfig(
+            verifiedRule.buffKey
+        ) then
+
+        entry.verified = true
+
+        entry.identity =
+            verifiedRule.buffKey
+
+        self.NPC.verified =
+            self.NPC.verified + 1
+
+        self.NPC.pending[
+            verifiedRule.buffKey
+        ] = {
             timestamp = now,
-            expires = now + 90,
-            verified = true,
             sender = sender,
+            message = message,
+            verified = true,
+            identity =
+                verifiedRule.buffKey,
         }
 
-        if verified.buff == "onyxia" then
-            self:RecordIncomingDrop("onyxia")
-
-            local announcement =
-                self.Live.announcements.onyxia
-
-            if announcement then
-                announcement.verified = true
-            end
-
-            self:SendAlert(
-                "onyxia_verified_incoming",
-                "Verified Onyxia announcement!",
-                true
+        if self.RecordIncomingDrop then
+            self:RecordIncomingDrop(
+                verifiedRule.buffKey,
+                now,
+                "Verified NPC"
             )
         end
 
-    elseif identity == "onyxia"
-        or identity == "nefarian" then
+        self:Print(
+            "Verified world buff "
+            .. "announcement detected."
+        )
+    end
 
-        self.NPC.pending = {
-            buff = identity,
-            timestamp = now,
-            expires = now + 90,
-            verified = false,
-            sender = sender,
-        }
+    self:SaveNPCHistory(entry)
+
+    if self.NPC.debug then
+        self:Print(
+            "NPC captured: " .. sender
+        )
+
+        self:Print(
+            "Zone: " .. zone
+        )
+
+        self:Print(
+            "Message: " .. message
+        )
+
+        self:Print(
+            "Identity: "
+            .. entry.identity
+        )
+
+        self:Print(
+            "Verified: "
+            .. (
+                entry.verified
+                and "Yes"
+                or "No"
+            )
+        )
     end
 end
 
-function FB:GetPendingNPCDrop()
-    local pending = self.NPC.pending
+function FB:GetPendingNPCDrop(buffKey)
+    local pending =
+        self.NPC.pending[buffKey]
 
     if not pending then
         return nil
     end
 
-    if pending.expires <= self:GetCurrentTime() then
-        self.NPC.pending = nil
+    if time() - pending.timestamp > 90 then
+        self.NPC.pending[buffKey] = nil
         return nil
     end
 
     return pending
 end
 
-function FB:ShowNPCHistory()
-    local history = self.db.npcHistory or {}
+function FB:ShowNPCHistory(limit)
+    local history =
+        self.db.npcHistory or {}
+
+    limit = tonumber(limit) or 5
+
+    limit = math.max(
+        1,
+        math.min(20, limit)
+    )
 
     if #history == 0 then
-        self:Print("No NPC announcements recorded.")
+        self:Print(
+            "No NPC announcements "
+            .. "captured yet."
+        )
+
         return
     end
 
-    self:Print("Recent NPC announcements:")
+    self:Print(
+        "Recent NPC announcements:"
+    )
 
-    local first = math.max(1, #history - 9)
+    local first = math.max(
+        1,
+        #history - limit + 1
+    )
 
-    for i = first, #history do
+    for i = #history, first, -1 do
         local entry = history[i]
 
         self:Print(
-            date("%H:%M:%S", entry.timestamp)
-            .. " | "
-            .. entry.sender
-            .. ": "
-            .. entry.message
+            "#"
+            .. i
+            .. " - "
+            .. date(
+                "%H:%M:%S",
+                entry.timestamp
+            )
+        )
+
+        self:Print(
+            "NPC: "
+            .. tostring(entry.sender)
+        )
+
+        self:Print(
+            "Zone: "
+            .. tostring(entry.zone)
+        )
+
+        self:Print(
+            "Message: "
+            .. tostring(entry.message)
+        )
+
+        self:Print(
+            "Identity: "
+            .. tostring(entry.identity)
         )
     end
 end
 
-function FB:ToggleNPCDebug()
-    self.db.npcDebug = not self.db.npcDebug
+function FB:ShowNPCStatus()
+    local history =
+        self.db.npcHistory or {}
+
+    local rules =
+        self.NPC.verifiedAnnouncements[
+            self.faction
+        ] or {}
 
     self:Print(
-        "NPC debug: "
-        .. (self.db.npcDebug
-            and "Enabled" or "Disabled")
+        "NPC detection: Active"
+    )
+
+    self:Print(
+        "Debug mode: "
+        .. (
+            self.NPC.debug
+            and "Enabled"
+            or "Disabled"
+        )
+    )
+
+    self:Print(
+        "Current zone: "
+        .. (
+            GetRealZoneText()
+            or "Unknown"
+        )
+    )
+
+    self:Print(
+        "Inside buff city: "
+        .. (
+            self:IsInBuffCity("onyxia")
+            and "Yes"
+            or "No"
+        )
+    )
+
+    self:Print(
+        "Session captures: "
+        .. self.NPC.captured
+    )
+
+    self:Print(
+        "Candidate announcements: "
+        .. self.NPC.candidates
+    )
+
+    self:Print(
+        "Verified announcements: "
+        .. self.NPC.verified
+    )
+
+    self:Print(
+        "Saved captures: "
+        .. #history
+    )
+
+    self:Print(
+        "Verified rules: "
+        .. #rules
     )
 end
 
-SLASH_FOREVERBUFFSNPC1 = "/fbnpc"
+SLASH_FOREVERBUFFSNPC1 =
+    "/fbnpc"
 
 SlashCmdList["FOREVERBUFFSNPC"] =
     function(msg)
@@ -273,67 +540,134 @@ SlashCmdList["FOREVERBUFFSNPC"] =
             return
         end
 
-        msg = string.lower(msg or "")
+        msg = NormalizeText(msg)
 
         if msg == "debug" then
-            FB:ToggleNPCDebug()
+            FB.NPC.debug =
+                not FB.NPC.debug
 
-        elseif msg == "history" then
-            FB:ShowNPCHistory()
+            FB.db.npcDebug =
+                FB.NPC.debug
+
+            FB:Print(
+                "NPC debug: "
+                .. (
+                    FB.NPC.debug
+                    and "Enabled"
+                    or "Disabled"
+                )
+            )
 
         elseif msg == "status" then
-            local pending =
-                FB:GetPendingNPCDrop()
+            FB:ShowNPCStatus()
 
-            if pending then
-                FB:Print(
-                    "Pending announcement: "
-                    .. pending.buff
-                    .. " | Verified: "
-                    .. tostring(pending.verified)
+        elseif msg == "history" then
+            FB:ShowNPCHistory(5)
+
+        elseif string.match(
+            msg,
+            "^history %d+$"
+        ) then
+
+            local limit = tonumber(
+                string.match(
+                    msg,
+                    "%d+"
                 )
-            else
-                FB:Print(
-                    "No pending NPC announcement."
-                )
-            end
+            )
+
+            FB:ShowNPCHistory(limit)
+
+        elseif msg == "clear confirm" then
+            FB.db.npcHistory = {}
+
+            FB:Print(
+                "NPC capture history cleared."
+            )
 
         else
+            FB:Print("/fbnpc status")
             FB:Print("/fbnpc debug")
             FB:Print("/fbnpc history")
-            FB:Print("/fbnpc status")
+            FB:Print("/fbnpc history 10")
+            FB:Print(
+                "/fbnpc clear confirm"
+            )
         end
     end
 
 local frame = CreateFrame("Frame")
 
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("CHAT_MSG_MONSTER_YELL")
+frame:RegisterEvent("CHAT_MSG_MONSTER_SAY")
+frame:RegisterEvent("CHAT_MSG_MONSTER_EMOTE")
+frame:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE")
+frame:RegisterEvent("CHAT_MSG_RAID_BOSS_WHISPER")
+frame:RegisterEvent("CHAT_MSG_SYSTEM")
 
-local events = {
-    "CHAT_MSG_MONSTER_YELL",
-    "CHAT_MSG_MONSTER_SAY",
-    "CHAT_MSG_MONSTER_EMOTE",
-}
+frame:SetScript(
+    "OnEvent",
+    function(self, event, ...)
+        if not FB.initialized then
+            return
+        end
 
-for _, eventName in ipairs(events) do
-    pcall(function()
-        frame:RegisterEvent(eventName)
-    end)
-end
+        if event == "PLAYER_LOGIN" then
+            FB:InitializeNPCDetection()
+            return
+        end
 
-frame:SetScript("OnEvent", function(self, event, ...)
-    if not FB.initialized then
-        return
+        local message = select(1, ...)
+        local sender = select(2, ...)
+
+        if event == "CHAT_MSG_SYSTEM" then
+            sender = "System"
+        end
+
+        FB:CaptureNPCMessage(
+            message,
+            sender,
+            event
+        )
     end
+)
 
-    if event == "PLAYER_LOGIN" then
-        FB:InitializeNPCDetection()
-        return
+local elapsedTotal = 0
+
+frame:SetScript(
+    "OnUpdate",
+    function(self, elapsed)
+        if not FB.initialized then
+            return
+        end
+
+        elapsedTotal =
+            elapsedTotal + elapsed
+
+        if elapsedTotal < 60 then
+            return
+        end
+
+        elapsedTotal = 0
+
+        local now = time()
+
+        for key, timestamp in pairs(
+            FB.NPC.lastCapture
+        ) do
+            if now - timestamp > 300 then
+                FB.NPC.lastCapture[key] = nil
+            end
+        end
+
+        for key, pending in pairs(
+            FB.NPC.pending
+        ) do
+            if now - pending.timestamp > 90 then
+                FB.NPC.pending[key] = nil
+            end
+        end
     end
+)
 
-    local message, sender = ...
-
-    FB:CaptureNPCMessage(
-        message, sender, event
-    )
-end)
