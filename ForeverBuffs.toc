@@ -13,6 +13,7 @@ Sync.lua
 Alerts.lua
 LiveDetection.lua
 NPCDetection.lua
+Network.lua
 UI.lua
 Minimap.lua
 Settings.lua
