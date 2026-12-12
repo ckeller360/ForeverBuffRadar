@@ -15,9 +15,7 @@ function FB:InitializeCalibration()
     self.db.calibration =
         self.db.calibration or {}
 
-    if self.db.calibrationEnabled == nil then
-        self.db.calibrationEnabled = true
-    end
+    self.db.calibrationEnabled = false
 end
 
 function FB:GetCalibrationStorage()
@@ -330,56 +328,10 @@ function FB:ShowCalibrationStatus(buffKey)
     )
 end
 
-SLASH_FOREVERBUFFSCALIBRATE1 =
-    "/fbcalibrate"
-
-SlashCmdList["FOREVERBUFFSCALIBRATE"] =
-    function(msg)
-        if not FB.initialized then
-            return
-        end
-
-        msg = string.lower(msg or "")
-
-        if msg == "on" then
-            FB.db.calibrationEnabled = true
-
-            FB:Print(
-                "Automatic cooldown analysis enabled."
-            )
-
-        elseif msg == "off" then
-            FB.db.calibrationEnabled = false
-
-            FB:Print(
-                "Automatic cooldown analysis disabled."
-            )
-
-        elseif msg == "scan" then
-            FB:AnalyzeAllCooldowns()
-
-            FB:Print(
-                "Cooldown analysis requested."
-            )
-
-        elseif msg == "status" then
-            FB:ShowCalibrationStatus("onyxia")
-
-        elseif msg == "apply" then
-            FB:ApplyCalibration("onyxia")
-
-        elseif msg == "reset" then
-            FB:ResetCalibration("onyxia")
-
-        else
-            FB:Print("/fbcalibrate on")
-            FB:Print("/fbcalibrate off")
-            FB:Print("/fbcalibrate scan")
-            FB:Print("/fbcalibrate status")
-            FB:Print("/fbcalibrate apply")
-            FB:Print("/fbcalibrate reset")
-        end
-    end
+SLASH_FOREVERBUFFSCALIBRATE1 = "/fbcalibrate"
+SlashCmdList["FOREVERBUFFSCALIBRATE"] = function()
+    FB:Print("Cooldown prediction has been retired; use /fb for live status.")
+end
 
 local frame = CreateFrame("Frame")
 

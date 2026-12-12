@@ -71,7 +71,7 @@ function FB:UpdateCastBar()
         local a = self:GetLiveAnnouncement(key)
         local t = self:GetTimer(key)
         local name = key == 'onyxia' and 'Dragonslayer' or self:GetBuffName(key)
-        if a then
+        if self:BuffNotificationEnabled(key, "cast") and a then
             count = count+1
             local age = math.max(0,now-a.timestamp)
             local estimate = key == 'onyxia' and 8 or nil
@@ -83,7 +83,7 @@ function FB:UpdateCastBar()
             else
                 paint(count,name,1,'Waiting',note,false)
             end
-        elseif t and t.identityVerified and t.source == 'Local' and now >= t.lastDrop and now-t.lastDrop < 5 then
+        elseif self:BuffNotificationEnabled(key, "cast") and t and t.identityVerified and t.source == 'Local' and now >= t.lastDrop and now-t.lastDrop < 5 then
             count=count+1
             paint(count,name,1,'DROPPED','Locally confirmed',true)
         end

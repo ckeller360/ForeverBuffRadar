@@ -180,6 +180,7 @@ function FB:GetLayerCooldownRemaining(
     local cooldown =
         self:GetCooldown(buffKey)
 
+    if type(cooldown) ~= "number" then return nil end
     local remaining =
         timer.lastDrop + cooldown
         - self:GetCurrentTime()
@@ -243,7 +244,7 @@ function FB:ShowLayerStatus()
         local status
 
         if remaining == nil then
-            status = "Waiting for data"
+            status = "No predicted cooldown"
 
         elseif remaining <= 0 then
             status = "Estimated ready"

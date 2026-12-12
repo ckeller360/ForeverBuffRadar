@@ -589,8 +589,10 @@ function FB:ValidateCommunityDrops()
                 ) <= 15 then
 
                 if not rule.validated then
-                    if now - rule.firstObserved
-                        > 120 then
+                    if rule.importedFrom and rule.observations == 0 then
+                        rule.observations = 1
+                        rule.firstObserved = now
+                    elseif now - rule.firstObserved > 120 then
 
                         rule.validated = true
 

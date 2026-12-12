@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.3 | WoW Forever | Creator: Pecirous
+Beta 0.1.3.1 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -19,7 +19,7 @@ Live world buff notifications for players questing, leveling and farming away fr
 - `/fbdiag` — compatibility checks.
 
 ## Buffs and confidence
-Horde: Rallying Cry of the Dragonslayer and Warchief's Blessing. Alliance: Dragonslayer and Might of Stormwind (community testing required). Onyxia and Nefarian share an aura; aura alone cannot identify the drop. The six-hour Onyxia cooldown is provisional; other unknown cooldowns remain unknown unless configured. Custom cooldowns are realm/faction scoped; old global overrides are retained in saved data but no longer applied automatically. Layer identity is not verified, so automatic calibration cannot establish a reliable cooldown yet. Player reports are estimates, not confirmed local drops. Buff duration is not the drop cooldown.
+Horde: Rallying Cry of the Dragonslayer and Warchief's Blessing. Alliance: Dragonslayer and Might of Stormwind (community testing required). Onyxia and Nefarian share an aura; aura alone cannot identify the drop. Estimated drop cooldowns are retired; saved overrides are retained but ignored. Layer identity remains unverified. Player reports are estimates, not confirmed local drops. Buff duration is not the drop cooldown.
 
 ## Alliance configuration guide
 1. Visit Stormwind City and open `/fbsetup`. Select the buff and start capture before a fresh drop.
@@ -59,7 +59,17 @@ Disable or remove the old addon folder before enabling ForeverBuffRadar. With th
 - In-game regression testing required before public release.
 
 ### Radar interface
-The mini bar is collapsed by default. Click its arrow to expand or collapse; drag the header when unlocked. Colored icon borders indicate estimated readiness, cooldown, or incoming reports. Unknown buffs are muted. The expanded dashboard includes cooldown progress (only when a cooldown is configured), settings, sync, lock and chat history. `/fbui full` expands the detailed dashboard; `/fbui compact` collapses it. `/fbui hide` and `/fbui show` control visibility. The cast bar remains independent. Dashboard resizing is disabled in this build; use the scale and opacity settings instead.
+The mini bar is collapsed by default. Click its arrow to expand or collapse; drag the header when unlocked. Colored icon borders indicate observed, reported, confirmed or incoming buffs. Unknown buffs are muted. The expanded dashboard includes last drop age, personal buff duration, settings, sync, lock and chat history. `/fbui full` expands the detailed dashboard; `/fbui compact` collapses it. `/fbui hide` and `/fbui show` control visibility. The cast bar remains independent. Dashboard resizing is disabled in this build; use the scale and opacity settings instead.
 
 ### Community Radar
 Open Community from the expanded radar or `/fbcommunity`. The directory shows recently seen opted-in users on the same faction channel, not all downloads. Share presence is off by default; zone sharing is separately optional. Presence refreshes about every 60 seconds and expires after 180 seconds, so hiding or logging out may take up to three minutes to disappear. Whisper and Invite are manual actions. Existing network settings are preserved. Older clients cannot advertise presence. Network and presence messages are not authenticated.
+
+## 0.1.3.1 beta changes
+
+- Retired estimated world buff cooldowns, readiness predictions, reminders and calibration controls.
+- Dashboard shows elapsed time since last known drop, live announcements and personal buff duration.
+- Preserves community discovery, network protocol and compact crimson cast bar.
+
+- Unified Buffs, Community and Settings tabs; no separate settings or community window.
+- Developer feedback: Pecirous#1475. Copy BattleTag selects text for Ctrl+C; Whisper Developer attempts a Battle.net friend conversation and falls back to manual contact.
+- Existing scale and opacity preferences are retained; /fbui reset restores new defaults.

@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.3"
+FB.version = "0.1.3.1"
 FB.initialized = false
 
 FB.defaults = {
@@ -21,8 +21,8 @@ FB.defaults = {
     castBarY = 160,
 
     -- Appearance
-    scale = 0.80,
-    uiOpacity = 0.50,
+    scale = 1,
+    uiOpacity = 0.85,
     compactMode = true,
     radarExpanded = false,
     showPersonal = true,
@@ -49,7 +49,7 @@ FB.defaults = {
     incomingAlerts = true,
     confirmedAlerts = true,
     reportedAlerts = true,
-    cooldownAlerts = true,
+    cooldownAlerts = false,
 
     -- Communication
     syncEnabled = true,

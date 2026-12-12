@@ -400,26 +400,7 @@ function FB:GetCooldownOverrides()
 end
 
 function FB:GetCooldown(buffKey)
-    local buff =
-        self:GetBuffConfig(buffKey)
-
-    if not buff then
-        return nil
-    end
-
-    if self.db
-        and self.db.cooldowns then
-
-        local custom = tonumber(
-            self:GetCooldownOverrides()[buffKey]
-        )
-
-        if custom and custom > 0 then
-            return custom
-        end
-    end
-
-    return buff.cooldown
+    return nil -- Live-only tracking; retain saved overrides for rollback.
 end
 
 function FB:GetBuffCity(buffKey)

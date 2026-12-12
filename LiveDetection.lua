@@ -390,30 +390,7 @@ function FB:GetDisplayTimer(buffKey)
     return self:GetTimer(buffKey)
 end
 
-function FB:GetDisplayCooldownRemaining(
-    buffKey
-)
-    local timer =
-        self:GetDisplayTimer(buffKey)
-
-    local cooldown =
-        self:GetCooldown(buffKey)
-
-    if not timer
-        or type(timer.lastDrop) ~= "number"
-        or type(cooldown) ~= "number"
-        or cooldown <= 0 then
-
-        return nil
-    end
-
-    return math.max(
-        0,
-        timer.lastDrop
-            + cooldown
-            - self:GetCurrentTime()
-    )
-end
+function FB:GetDisplayCooldownRemaining(buffKey) return nil end
 
 function FB:GetTimerConfidence(buffKey)
     local announcement =
@@ -510,19 +487,6 @@ function FB:GetLiveState(buffKey)
         end
     end
 
-    local remaining =
-        self:GetDisplayCooldownRemaining(
-            buffKey
-        )
-
-    if type(remaining) == "number" then
-        if remaining <= 0 then
-            return "ready"
-        end
-
-        return "cooldown"
-    end
-
     if self:HasPersonalBuff(buffKey) then
         return "observed"
     end
@@ -558,20 +522,6 @@ function FB:GetLiveStateLabel(buffKey)
     elseif state == "reported" then
         return "Unverified drop report"
 
-    elseif state == "ready" then
-        if report then
-            return "Reported estimate - ready"
-        end
-
-        return "Estimated ready"
-
-    elseif state == "cooldown" then
-        if report then
-            return "Reported cooldown estimate"
-        end
-
-        return "Estimated cooldown"
-
     elseif state == "observed" then
         return "Personal aura observed"
 
@@ -579,7 +529,7 @@ function FB:GetLiveStateLabel(buffKey)
         return "Unavailable for faction"
     end
 
-    return "Waiting for data"
+    return "Listening for buffs"
 end
 
 function FB:UpdateLiveDetection()

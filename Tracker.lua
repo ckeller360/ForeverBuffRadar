@@ -159,28 +159,7 @@ function FB:ResetScopedTimers()
     end
 end
 
-function FB:GetCooldownRemaining(buffKey)
-    local timer =
-        self:GetTimer(buffKey)
-
-    local cooldown =
-        self:GetCooldown(buffKey)
-
-    if not timer
-        or type(timer.lastDrop) ~= "number"
-        or type(cooldown) ~= "number"
-        or cooldown <= 0 then
-
-        return nil
-    end
-
-    return math.max(
-        0,
-        timer.lastDrop
-            + cooldown
-            - self:GetCurrentTime()
-    )
-end
+function FB:GetCooldownRemaining(buffKey) return nil end
 
 function FB:GetPersonalRemaining(buffKey)
     local personal =
@@ -751,14 +730,6 @@ function FB:ShowStatus()
         local timer =
             self:GetTimer(buffKey)
 
-        local cooldown =
-            self:GetCooldown(buffKey)
-
-        local remaining =
-            self:GetCooldownRemaining(
-                buffKey
-            )
-
         local personal =
             self:GetPersonalRemaining(
                 buffKey
@@ -770,29 +741,7 @@ function FB:ShowStatus()
             .. " -----"
         )
 
-        if type(cooldown) ~= "number" then
-            self:Print(
-                "Cooldown: Unknown"
-            )
-
-        elseif remaining == nil then
-            self:Print(
-                "Cooldown: Waiting for data"
-            )
-
-        elseif remaining <= 0 then
-            self:Print(
-                "Cooldown: Estimated ready"
-            )
-
-        else
-            self:Print(
-                "Estimated cooldown: "
-                .. self:FormatTime(
-                    remaining
-                )
-            )
-        end
+        self:Print("Status: " .. self:GetLiveStateLabel(buffKey))
 
         if personal then
             self:Print(

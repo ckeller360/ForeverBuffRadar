@@ -55,18 +55,21 @@ function FB:PlayAlertSound()
     end
 end
 
-function FB:ShowScreenAlert(message)
-    if not self.db.screenAlerts then
+function FB:ShowScreenAlert(message, alertKey, force)
+    if not force and not self.db.screenAlerts then
         return
     end
 
+    local key = alertKey or ""
+    local r,g,b = 1,.82,0
+    if key:find("incoming",1,true) then r,g,b=1,.25,.25 elseif key:find("confirmed",1,true) then r,g,b=.35,1,.55 end
     if RaidWarningFrame
         and RaidNotice_AddMessage then
 
         local color = {
-            r = 1,
-            g = 0.82,
-            b = 0,
+            r = r,
+            g = g,
+            b = b,
         }
 
         RaidNotice_AddMessage(
@@ -80,12 +83,24 @@ function FB:ShowScreenAlert(message)
 
         UIErrorsFrame:AddMessage(
             message,
-            1,
-            0.82,
-            0,
+            r,
+            g,
+            b,
             1
         )
     end
+end
+
+function FB:BuffNotificationEnabled(key, kind)
+    local settings = self.db.buffNotifications or {}
+    local entry = settings[key] or {}
+    if entry[kind] ~= nil then return entry[kind] end
+    return key ~= 'warchief'
+end
+function FB:SetBuffNotification(key, kind, value)
+    self.db.buffNotifications = self.db.buffNotifications or {}
+    self.db.buffNotifications[key] = self.db.buffNotifications[key] or {}
+    self.db.buffNotifications[key][kind] = value
 end
 
 function FB:SendAlert(message, alertKey)
@@ -119,9 +134,11 @@ function FB:SendAlert(message, alertKey)
         return false
     end
 
-    if not self.db.chatAlerts
-        and not self.db.screenAlerts
-        and not self.db.soundAlerts then
+    local buffKey = alertKey:match(":([^:]+)$")
+    local scoped = buffKey and self:GetBuffConfig(buffKey)
+    local screen = self.db.screenAlerts and (not scoped or self:BuffNotificationEnabled(buffKey, 'screen'))
+    local sound = self.db.soundAlerts and (not scoped or self:BuffNotificationEnabled(buffKey, 'sound'))
+    if not self.db.chatAlerts and not screen and not sound then
 
         return false
     end
@@ -133,11 +150,11 @@ function FB:SendAlert(message, alertKey)
         self:Print(message)
     end
 
-    if self.db.screenAlerts then
-        self:ShowScreenAlert(message)
+    if screen then
+        self:ShowScreenAlert(message, alertKey)
     end
 
-    if self.db.soundAlerts then
+    if sound then
         self:PlayAlertSound()
     end
 
@@ -301,96 +318,7 @@ function FB:FormatAlertThreshold(seconds)
 end
 
 function FB:CheckCooldownAlerts()
-    if not self.initialized
-        or not self.db.enabled then
-
-        return
-    end
-
-    for _, buffKey in ipairs(
-        self:GetAvailableBuffs()
-    ) do
-        local remaining =
-            self:GetCooldownRemaining(
-                buffKey
-            )
-
-        if type(remaining) == "number" then
-            local previous =
-                self.Alerts.previous[buffKey]
-
-            self.Alerts.triggered[buffKey] =
-                self.Alerts.triggered[buffKey]
-                or {}
-
-            local triggered =
-                self.Alerts.triggered[buffKey]
-
-            local selectedThreshold
-
-            if previous ~= nil then
-                for _, threshold in ipairs(
-                    self.Config.alertThresholds
-                    or {}
-                ) do
-                    if previous > threshold
-                        and remaining <= threshold
-                        and remaining > 0
-                        and not triggered[threshold] then
-
-                        triggered[threshold] = true
-
-                        if not selectedThreshold
-                            or threshold
-                                < selectedThreshold then
-
-                            selectedThreshold =
-                                threshold
-                        end
-                    end
-                end
-
-                if self.db.cooldownAlerts ~= false then
-                    if previous > 0
-                        and remaining <= 0
-                        and not triggered.ready then
-
-                        triggered.ready = true
-
-                        self:SendAlert(
-                            self:GetBuffName(buffKey)
-                            .. " estimated cooldown "
-                            .. "has elapsed. "
-                            .. "Awaiting announcement.",
-
-                            "ready:" .. buffKey
-                        )
-
-                    elseif selectedThreshold then
-                        self:SendAlert(
-                            self:GetBuffName(buffKey)
-                            .. " estimated cooldown: "
-                            .. self:FormatAlertThreshold(
-                                selectedThreshold
-                            )
-                            .. ".",
-
-                            "cooldown:"
-                            .. buffKey
-                            .. ":"
-                            .. selectedThreshold
-                        )
-                    end
-                end
-            end
-
-            self.Alerts.previous[buffKey] =
-                remaining
-        else
-            self.Alerts.previous[buffKey] =
-                nil
-        end
-    end
+    -- Estimated cooldown alerts retired.
 end
 
 function FB:CleanupAlerts()
@@ -459,12 +387,8 @@ function FB:TestAlert(alertType, buffKey)
             .. "!"
 
     elseif alertType == "cooldown" then
-        message =
-            "[TEST] "
-            .. name
-            .. " estimated cooldown: "
-            .. "5 minutes."
-
+        self:Print("Estimated cooldown alerts have been retired.")
+        return
     elseif alertType == "reported" then
         message =
             "[TEST] "
@@ -482,33 +406,9 @@ function FB:TestAlert(alertType, buffKey)
             .. "!"
     end
 
-    local key =
-        "test:"
-        .. alertType
-        .. ":"
-        .. buffKey
-
-    -- Permit repeated manual testing.
-
-    self.Alerts.lastAlert[key] = nil
-
-    local sent =
-        self:SendAlert(
-            message,
-            key
-        )
-
-    if sent then
-        self:Print(
-            "Local alert test complete. "
-            .. "No network message sent."
-        )
-    else
-        self:Print(
-            "No notification output enabled. "
-            .. "Check your alert settings."
-        )
-    end
+    -- Local preview only: bypass notification preferences without changing them.
+    self:ShowScreenAlert(message, "test:" .. alertType .. ":" .. buffKey, true)
+    self:Print("Local alert test complete. No network message sent.")
 end
 
 function FB:ShowAlertStatus()
@@ -540,10 +440,6 @@ function FB:ShowAlertStatus()
         {
             "Reported drop alerts",
             "reportedAlerts",
-        },
-        {
-            "Cooldown alerts",
-            "cooldownAlerts",
         },
     }
 
@@ -594,7 +490,6 @@ SlashCmdList["FOREVERBUFFSALERTS"] =
             incoming = "incomingAlerts",
             confirmed = "confirmedAlerts",
             reported = "reportedAlerts",
-            cooldown = "cooldownAlerts",
         }
 
         if command == "status" then
@@ -648,14 +543,12 @@ SlashCmdList["FOREVERBUFFSALERTS"] =
             FB:Print("/fbalerts test incoming")
             FB:Print("/fbalerts test confirmed")
             FB:Print("/fbalerts test reported")
-            FB:Print("/fbalerts test cooldown")
             FB:Print("/fbalerts chat on/off")
             FB:Print("/fbalerts screen on/off")
             FB:Print("/fbalerts sound on/off")
             FB:Print("/fbalerts incoming on/off")
             FB:Print("/fbalerts confirmed on/off")
             FB:Print("/fbalerts reported on/off")
-            FB:Print("/fbalerts cooldown on/off")
         end
     end
 

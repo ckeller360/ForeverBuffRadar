@@ -12,6 +12,7 @@ function FB:GetCommunityPeers()
     return result
 end
 function FB:HandleCommunityMessage(message, sender)
+    if self:HandleConfigSync(message, sender) then return true end
     local faction, version, zone = message:match('^PRESENCE|1|(%a+)|([%d%.]+)|([^|]*)$')
     if not faction then return false end
     if faction ~= self.faction or #version > 16 or #zone > 80 or #sender > 100 then return true end
@@ -40,48 +41,48 @@ function FB:CommunityTick()
     zone = tostring(zone or ''):gsub('[|;%c]',''):sub(1,80)
     if self:SendNetworkMessage(table.concat({'PRESENCE','1',self.faction,self.version,zone},'|')) then lastHello = now end
 end
-local function button(parent, text, width, x, y, callback)
-    local b = CreateFrame('Button',nil,parent,'UIPanelButtonTemplate')
-    b:SetSize(width,22); b:SetPoint('TOPLEFT',x,y); b:SetText(text); b:SetScript('OnClick',callback); return b
-end
-local function label(parent,x,y)
-    local f=parent:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall'); f:SetPoint('TOPLEFT',x,y); f:SetJustifyH('LEFT'); return f
-end
-local panel, page = nil, 1
-function FB:RefreshCommunityPanel()
-    if not panel or not panel:IsShown() then return end
-    local list=self:GetCommunityPeers()
-    local pages=math.max(1,math.ceil(#list/6)); page=math.min(page,pages)
-    panel.status:SetText((self:CanUseNetwork() and 'Connected' or 'Network offline') .. ' - '..#list..' other users recently seen')
-    panel.visibility:SetText(self.db.communityVisible and 'Hide me' or 'Share presence')
-    panel.zone:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone')
-    panel.page:SetText(page..' / '..pages)
-    for i,row in ipairs(panel.rows) do
-        local p=list[(page-1)*6+i]; row.peer=p
-        row.text:SetText(p and (p.name..'  v'..p.version..(p.zone~='' and '\n'..p.zone or '')) or '')
-        row.whisper:SetShown(p~=nil); row.invite:SetShown(p~=nil)
-    end
-end
-function FB:OpenCommunityRadar()
-    if panel then panel:SetShown(not panel:IsShown()); self:RefreshCommunityPanel(); return end
-    panel=CreateFrame('Frame',nil,UIParent); panel:SetSize(420,330); panel:SetPoint('CENTER'); panel:SetFrameStrata('DIALOG'); panel:SetClampedToScreen(true); panel:EnableMouse(true); panel:SetMovable(true); panel:RegisterForDrag('LeftButton'); panel:SetScript('OnDragStart',function(s) s:StartMoving() end); panel:SetScript('OnDragStop',function(s) s:StopMovingOrSizing() end)
-    local bg=panel:CreateTexture(nil,'BACKGROUND'); bg:SetAllPoints(); bg:SetColorTexture(.035,.04,.05,.96)
-    local title=label(panel,12,-12); title:SetText('|cffffd100ForeverBuffRadar - Community|r')
-    button(panel,'X',25,383,-5,function() panel:Hide() end)
-    panel.status=label(panel,12,-37)
-    panel.visibility=button(panel,'Share presence',120,12,-58,function() FB.db.communityVisible=not FB.db.communityVisible; lastHello=0; FB:RefreshCommunityPanel() end)
-    panel.zone=button(panel,'Share zone',110,140,-58,function() FB.db.communityShareZone=not FB.db.communityShareZone; lastHello=0; FB:RefreshCommunityPanel() end)
-    local note=label(panel,12,-85); note:SetText('Opt in to share your character name and addon version.'); panel.rows={}
-    for i=1,6 do
-        local y=-108-(i-1)*30; local row={}; panel.rows[i]=row
-        row.text=label(panel,12,y); row.text:SetWidth(220); row.text:SetWordWrap(false)
-        row.whisper=button(panel,'Whisper',76,240,y,function() if row.peer and ChatFrame_OpenChat then ChatFrame_OpenChat('/w '..row.peer.name..' ') end end)
-        row.invite=button(panel,'Invite',76,322,y,function() if not row.peer then return end; local invite=(C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit; if invite then invite(row.peer.name) else FB:Print('Party invite API unavailable.') end end)
-    end
-    button(panel,'Previous',85,12,-300,function() page=math.max(1,page-1); FB:RefreshCommunityPanel() end)
-    panel.page=label(panel,110,-305)
-    button(panel,'Next',85,160,-300,function() page=page+1; FB:RefreshCommunityPanel() end)
-    self:RefreshCommunityPanel()
-end
+function FB:OpenCommunityRadar() self:CreateUI(); self:SelectRadarTab('Community') end
+function FB:RefreshCommunityPanel() if self.UpdateUI then self:UpdateUI() end end
 SLASH_FBCOMMUNITY1='/fbcommunity'
 SlashCmdList.FBCOMMUNITY=function() if FB.initialized then FB:OpenCommunityRadar() end end
+
+local requestUntil, lastRequest, lastReply = 0, 0, 0
+function FB:RequestCommunityConfig()
+    if self.faction ~= 'Alliance' then return end
+    local now = self:GetCurrentTime()
+    if not self:CanUseNetwork() or now-lastRequest < 30 then return end
+    if self:QueueNetworkMessage('CFGREQ|1|Alliance') then
+        lastRequest=now; requestUntil=now+120
+        self:Print('Requesting Alliance detection rules; imported rules require local validation.')
+    end
+end
+function FB:HandleConfigSync(message, sender)
+    if not message:match('^CFG') then return false end
+    if self.faction ~= 'Alliance' then return true end
+    local now=self:GetCurrentTime()
+    if message=='CFGREQ|1|Alliance' then
+        if now-lastReply<30 then return true end
+        lastReply=now
+        for _,key in ipairs(self:GetAvailableBuffs()) do
+            local r=self:GetCommunityRule(key)
+            if r and r.validated and r.sender and r.phrase and not (r.sender..r.phrase):find('[|;%c]') then
+                local msg=table.concat({'CFG|1|Alliance',key,r.spellID,r.duration,r.sender,r.phrase},'|')
+                if #msg<=236 then self:QueueNetworkMessage(msg) end
+            end
+        end
+        return true
+    end
+    if now>requestUntil then return true end
+    local key,id,duration,npc,phrase=message:match('^CFG|1|Alliance|(%a+)|(%d+)|(%d+)|([^|]+)|([^|]+)$')
+    if not key or not self:IsBuffAvailable(key) or self:GetCommunityRule(key) then return true end
+    id,duration=tonumber(id),tonumber(duration)
+    local cfg=self:GetBuffConfig(key)
+    local allowed=false
+    for _,v in ipairs(cfg.spellIDs or {}) do if v==id then allowed=true end end
+    if not allowed or duration~=cfg.duration or #npc>60 or #phrase<20 or #phrase>150 or (npc..phrase):find('[|;%c]') then return true end
+    phrase=self:NormalizeNPCText(phrase)
+    if key=='onyxia' and not phrase:find('onyxia',1,true) then return true end
+    self.Community.rules[key]={sender=npc,phrase=phrase,spellID=id,duration=duration,firstObserved=now,observations=0,validated=false,importedFrom=sender}
+    self:Print('Imported candidate rule for '..self:GetBuffName(key)..'; awaiting local validation.')
+    return true
+end
