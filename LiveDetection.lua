@@ -159,12 +159,14 @@ function FB:RecordIncomingDrop(
 
     if not timestamp
         or timestamp ~= timestamp
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp
             >= self.Live.incomingWindow then
 
         return false
     end
+
+    timestamp = math.min(timestamp, now)
 
     local timer =
         self:GetTimer(buffKey)

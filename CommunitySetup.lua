@@ -16,7 +16,7 @@ function FB:InitializeCommunity()
         self.db.communityAuras or {}
 
     local realm =
-        GetRealmName() or "Unknown"
+        self:GetRealmIdentity()
 
     local scope =
         realm .. ":" .. self.faction

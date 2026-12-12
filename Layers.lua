@@ -75,8 +75,7 @@ function FB:GetLayerStorage()
     self.db.layerTimers =
         self.db.layerTimers or {}
 
-    local realm = GetRealmName
-        and GetRealmName() or "Unknown"
+    local realm = self:GetRealmIdentity()
 
     local faction =
         self.faction or "Unknown"

@@ -20,8 +20,7 @@ function FB:GetHistoricalDrops(
 
     local results = {}
 
-    local realm = GetRealmName
-        and GetRealmName() or "Unknown"
+    local realm = self:GetRealmIdentity()
 
     local now = self:GetCurrentTime()
 

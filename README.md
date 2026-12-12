@@ -1,13 +1,13 @@
 # ForeverBuffRadar
 
-Beta 0.1.2 | WoW Forever | Creator: Pecirous
+Beta 0.1.3 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
 ## Installation
 1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffRadar`, with `ForeverBuffRadar.toc` directly inside it.
 2. Enable ForeverBuffRadar on the character selection AddOns screen. Log in or `/reload`.
-3. Run `/fbdiag` and `/fbsettings`. Enable the optional faction network if you want player reports. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
+3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde needs no manual setup; Alliance detection still requires community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
 
 ## Commands
 - `/fb` — help; `/fbsettings` — settings; `/fbui` — tracker controls.
@@ -45,7 +45,21 @@ All Rights Reserved. Free to download, install and use for personal gameplay; se
 
 ## World buff cast bar
 
-Use `/fbcast test` for a local preview, drag to move, `/fbcast lock` or `unlock`, `/fbcast scale 0.5-1.5`, `/fbcast reset`, or `on`/`off`. Onyxia uses an unverified eight-second estimate from announcement to release; other buffs show an awaiting-drop bar. Green indicates a recent locally confirmed drop. Remote reports are not confirmations.
+The compact cast bar is 200 × 16 at scale 1, with a muted crimson red incoming countdown and 82% opacity. Use `/fbcast test` for a local preview, drag to move, `/fbcast lock` or `unlock`, `/fbcast scale 0.5-1.5`, `/fbcast reset`, or `on`/`off`. Onyxia uses an unverified eight-second estimate from announcement to release; other buffs show an awaiting-drop bar. Green indicates a recent locally confirmed drop. Remote reports are not confirmations.
 
 ## Upgrading from ForeverBuffs
 Disable or remove the old addon folder before enabling ForeverBuffRadar. With the game closed, back up your SavedVariables files. To migrate settings, copy the account SavedVariables file `ForeverBuffs.lua` to `ForeverBuffRadar.lua` (do not overwrite an existing new file without a backup). The internal saved variable and network protocol names remain unchanged.
+
+## 0.1.3 beta changes
+
+- Accept incoming clock skew up to 10 seconds; prefer server epoch time when available.
+- Keep the existing network protocol and channel.
+- `/fb realm pvp`, `/fb realm pve`, `/fb realm auto` select local storage scope and reload the UI. Auto preserves legacy blank-realm storage when APIs return no name. Manual scopes start separately; switching back restores the old scope. This does not change server routing.
+- Network debug reports rejected tests; status displays clock tolerance.
+- In-game regression testing required before public release.
+
+### Radar interface
+The mini bar is collapsed by default. Click its arrow to expand or collapse; drag the header when unlocked. Colored icon borders indicate estimated readiness, cooldown, or incoming reports. Unknown buffs are muted. The expanded dashboard includes cooldown progress (only when a cooldown is configured), settings, sync, lock and chat history. `/fbui full` expands the detailed dashboard; `/fbui compact` collapses it. `/fbui hide` and `/fbui show` control visibility. The cast bar remains independent. Dashboard resizing is disabled in this build; use the scale and opacity settings instead.
+
+### Community Radar
+Open Community from the expanded radar or `/fbcommunity`. The directory shows recently seen opted-in users on the same faction channel, not all downloads. Share presence is off by default; zone sharing is separately optional. Presence refreshes about every 60 seconds and expires after 180 seconds, so hiding or logging out may take up to three minutes to disappear. Whisper and Invite are manual actions. Existing network settings are preserved. Older clients cannot advertise presence. Network and presence messages are not authenticated.

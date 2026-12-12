@@ -13,11 +13,13 @@ FB.Tracker = {
 }
 
 function FB:GetCurrentTime()
+    local server = GetServerTime and GetServerTime()
+    if type(server) == "number" and server > 0 then return server end
     return time()
 end
 
 function FB:GetTrackerRealm()
-    return GetRealmName() or "Unknown"
+    return self:GetRealmIdentity()
 end
 
 function FB:GetTrackerScope()

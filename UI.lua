@@ -14,7 +14,7 @@ local stateColors = {
     reported = {1, 0.75, 0.35},
     observed = {0.35, 0.85, 1},
     ready = {0.25, 1, 0.35},
-    cooldown = {0.65, 0.80, 1},
+    cooldown = {0.90, 0.60, 0.25},
     unknown = {0.65, 0.65, 0.65},
     unavailable = {0.45, 0.45, 0.45},
 }
@@ -222,6 +222,14 @@ function FB:CreateUIBuffRow(buffKey)
             "GameFontDisableSmall"
         )
 
+    row.progress = CreateFrame("StatusBar", nil, row)
+    row.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    row.progress:SetMinMaxValues(0, 1)
+    row.progress:SetStatusBarColor(0.82, 0.57, 0.23)
+    row.progress:SetHeight(3)
+    row.progress:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 48, 4)
+    row.progress:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -8, 4)
+    row.progress:Hide()
     row:EnableMouse(true)
 
     row:SetScript(
@@ -444,7 +452,7 @@ function FB:LayoutUIBuffRow(row)
     end
 
     local height =
-        math.max(58, y + 5)
+        math.max(58, y + 10)
 
     row:SetHeight(height)
 
@@ -522,6 +530,13 @@ function FB:UpdateUIBuffRow(buffKey)
         color[3]
     )
 
+    local cooldown = self:GetCooldown(buffKey)
+    if state == "cooldown" and type(remaining) == "number" and type(cooldown) == "number" and cooldown > 0 then
+        row.progress:SetValue(math.max(0, math.min(1, remaining / cooldown)))
+        row.progress:Show()
+    else
+        row.progress:Hide()
+    end
     row.status:SetText(label)
 
     row.status:SetTextColor(
@@ -771,6 +786,42 @@ function FB:ApplyUISettings()
     self:UpdateUI()
 end
 
+local ApplyDashboardSettings = FB.ApplyUISettings
+
+function FB:ApplyUISettings()
+    local frame = self.UI.frame
+    if not frame or not frame.radarToggle then return end
+    ApplyDashboardSettings(self)
+    local expanded = self.db.radarExpanded == true
+    frame.title:SetText(expanded and "ForeverBuffRadar" or "Buff Radar")
+    frame.title:ClearAllPoints()
+    frame.title:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 10, expanded and -8 or -4)
+    frame.faction:SetShown(expanded)
+    frame.settingsButton:SetShown(expanded)
+    frame.closeButton:Hide()
+    frame.radarToggle:SetText(expanded and "^" or "v")
+    frame.radarToggle:Show()
+    frame.radarStatus:SetShown(not expanded)
+    frame.networkStatus:SetShown(expanded)
+    frame.historyButton:SetShown(expanded)
+    frame.communityButton:SetShown(expanded)
+    frame.syncButton:SetShown(expanded)
+    frame.lockButton:SetShown(expanded)
+    frame.testButton:Hide()
+    frame.version:Hide()
+    frame.setupButton:SetShown(expanded and self.faction == "Alliance" and self.OpenCommunitySetup ~= nil)
+    frame.resizeHandle:Hide()
+    for _, row in pairs(self.UI.rows) do row:SetShown(expanded and self:IsBuffAvailable(row.buffKey)) end
+    for _, icon in pairs(frame.radarIcons) do icon:SetShown(not expanded) end
+    if expanded then
+        frame:SetWidth(math.max(350, frame:GetWidth()))
+        frame:SetHeight(frame:GetHeight() + (self.db.compactMode and 36 or 8))
+    else
+        frame:SetSize(250, 40)
+    end
+    self:UpdateUI()
+end
+
 function FB:SetCompactMode(enabled)
     self.db.compactMode =
         enabled == true
@@ -866,6 +917,33 @@ function FB:UpdateUI()
     frame.resizeHandle:SetShown(
         not self.db.locked
     )
+    if frame.radarToggle then
+        local expanded = self.db.radarExpanded == true
+        frame.setupButton:SetShown(expanded and self.faction == "Alliance" and self.OpenCommunitySetup ~= nil)
+        frame.resizeHandle:Hide()
+        local status = frame.networkStatus:GetText() or "Network: Unknown"
+        local r,g,b = frame.networkStatus:GetTextColor()
+        for key, icon in pairs(frame.radarIcons) do
+            local state = self:GetLiveState(key)
+            local c = stateColors[state] or stateColors.unknown
+            local alpha = 1
+            if state == "incoming" or state == "release" then
+                alpha = math.floor(GetTime()) % 2 == 0 and 1 or 0.35
+            end
+            icon.edge:SetColorTexture(c[1],c[2],c[3],alpha)
+            icon.texture:SetDesaturated(state == "unknown" or state == "unavailable")
+            if self.db.enabled and (state == "incoming" or state == "release") then
+                status = (self:GetBuffConfig(key).shortName or key) .. " incoming"
+                r,g,b = 1,0.82,0.25
+            end
+        end
+        if self:CanUseNetwork() and status == "Network: Connected" and self.GetCommunityPeers then
+            status = "Online: " .. #self:GetCommunityPeers() .. " others"
+        end
+        frame.radarStatus:SetText(status)
+        frame.radarStatus:SetTextColor(r,g,b)
+    end
+
 end
 
 function FB:CreateUI()
@@ -1211,6 +1289,36 @@ function FB:CreateUI()
         end
     )
 
+    frame.radarToggle = CreateButton(frame.header, "+", 22, function()
+        FB.db.radarExpanded = not FB.db.radarExpanded
+        FB:ApplyUISettings()
+    end)
+    frame.radarToggle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -5)
+    frame.settingsButton:ClearAllPoints()
+    frame.settingsButton:SetPoint("RIGHT", frame.radarToggle, "LEFT", -4, 0)
+    frame.radarStatus = CreateText(frame, "GameFontHighlightSmall")
+    frame.radarStatus:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 10, 5)
+    frame.radarStatus:SetWidth(150)
+    frame.radarStatus:SetWordWrap(false)
+    frame.radarIcons = {}
+    for i, key in ipairs(self:GetAvailableBuffs()) do
+        local icon = CreateFrame("Frame", nil, frame)
+        icon:SetSize(24,24)
+        icon:SetPoint("RIGHT", frame.radarToggle, "LEFT", -5-(i-1)*29, -3)
+        icon.edge = icon:CreateTexture(nil,"BACKGROUND")
+        icon.edge:SetAllPoints()
+        icon.texture = icon:CreateTexture(nil,"ARTWORK")
+        icon.texture:SetPoint("TOPLEFT",2,-2)
+        icon.texture:SetPoint("BOTTOMRIGHT",-2,2)
+        icon.texture:SetTexture(self:GetBuffConfig(key).icon)
+        frame.radarIcons[key] = icon
+    end
+    frame.historyButton = CreateButton(frame, "History", 72, function()
+        FB:ShowLiveHistory(10)
+    end)
+    frame.historyButton:SetPoint("LEFT",frame.lockButton,"RIGHT",5,0)
+    frame.communityButton = CreateButton(frame, "Community", 92, function() FB:OpenCommunityRadar() end)
+    frame.communityButton:SetPoint("LEFT",frame.historyButton,"RIGHT",5,0)
     self:RestoreUIPosition()
     self:ApplyUISettings()
 end
@@ -1240,6 +1348,7 @@ function FB:ResetUI()
     self.db.uiWidth = 280
     self.db.uiHeight = 220
     self.db.uiHidden = false
+    self.db.radarExpanded = false
     self.db.locked = false
     self.db.showPersonal = true
     self.db.showSource = true
@@ -1267,9 +1376,11 @@ SlashCmdList["FOREVERBUFFSUI"] =
         msg = string.lower(msg or "")
 
         if msg == "compact" then
+            FB.db.radarExpanded = false
             FB:SetCompactMode(true)
 
         elseif msg == "full" then
+            FB.db.radarExpanded = true
             FB:SetCompactMode(false)
 
         elseif msg == "lock" then

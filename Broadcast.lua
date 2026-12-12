@@ -139,7 +139,7 @@ function FB:BroadcastIncomingDrop(
         self:GetCurrentTime()
 
     if not timestamp
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp
             > self.Broadcast.maxAge then
 
@@ -280,7 +280,7 @@ function FB:ProcessBroadcastQueue()
         faction = self.faction,
 
         realm =
-            GetRealmName() or "Unknown",
+            self:GetRealmIdentity(),
 
         direction = "outgoing",
         source = "Verified NPC",
@@ -363,7 +363,7 @@ function FB:HandleIncomingBroadcast(
     if version ~= self.Broadcast.version
         or faction ~= self.faction
         or not timestamp
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp
             > self.Broadcast.maxAge
         or not self:GetBuffConfig(buffKey)
@@ -374,6 +374,8 @@ function FB:HandleIncomingBroadcast(
 
         return false
     end
+
+    timestamp = math.min(timestamp, now)
 
     local normalized =
         self:NormalizeBroadcastSender(
@@ -465,7 +467,7 @@ function FB:HandleIncomingBroadcast(
         faction = faction,
 
         realm =
-            GetRealmName() or "Unknown",
+            self:GetRealmIdentity(),
 
         direction = "incoming",
         sender = sender,
@@ -756,7 +758,7 @@ function FB:ShowBroadcastHistory(limit)
 
         if entry.faction == self.faction
             and entry.realm ==
-                (GetRealmName() or "Unknown") then
+                (self:GetRealmIdentity()) then
 
             self:Print(
                 date(

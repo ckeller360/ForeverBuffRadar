@@ -11,8 +11,9 @@ end
 local function create()
     if frame then return end
     frame = CreateFrame('Frame', 'ForeverBuffsCastBar', UIParent)
-    frame:SetSize(340, 100)
-    frame:SetFrameStrata('HIGH')
+    frame:SetSize(200, 32)
+    frame:SetFrameStrata('MEDIUM')
+    frame:SetAlpha(0.82)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
@@ -34,23 +35,25 @@ end
 local function rowFor(i)
     if rows[i] then return rows[i] end
     local r = CreateFrame('StatusBar', nil, frame)
-    r:SetSize(340, 30)
-    r:SetPoint('TOPLEFT', frame, 'TOPLEFT', 0, -(i-1)*48)
+    r:SetSize(200, 16)
+    r:SetPoint('TOPLEFT', frame, 'TOPLEFT', 0, -(i-1)*32)
     r:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
     r:SetMinMaxValues(0,1)
     local bg = r:CreateTexture(nil,'BACKGROUND')
     bg:SetAllPoints(); bg:SetColorTexture(0.08,0.06,0.03,0.9)
-    r.label = r:CreateFontString(nil,'OVERLAY','GameFontHighlight')
-    r.label:SetPoint('CENTER'); r.label:SetWidth(330)
+    r.label = r:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+    r.label:SetPoint('CENTER'); r.label:SetWidth(194)
     r.note = r:CreateFontString(nil,'OVERLAY','GameFontNormalSmall')
-    r.note:SetPoint('TOP',r,'BOTTOM',0,-2)
+    r.note:SetPoint('TOP',r,'BOTTOM',0,-1)
+    r.note:SetWidth(200)
+    r.note:SetTextColor(0.72,0.72,0.72)
     rows[i] = r
     return r
 end
 local function paint(i, name, value, text, note, green)
     local r = rowFor(i)
     r:SetValue(clamp(value,0,1,1))
-    if green then r:SetStatusBarColor(0.15,0.65,0.25) else r:SetStatusBarColor(0.75,0.45,0.12) end
+    if green then r:SetStatusBarColor(0.13,0.40,0.22) else r:SetStatusBarColor(0.65,0.12,0.12) end
     r.label:SetText(name .. ' - ' .. text)
     r.note:SetText(note)
     r:Show()
@@ -67,7 +70,7 @@ function FB:UpdateCastBar()
     for _, key in ipairs(self:GetAvailableBuffs()) do
         local a = self:GetLiveAnnouncement(key)
         local t = self:GetTimer(key)
-        local name = self:GetBuffName(key)
+        local name = key == 'onyxia' and 'Dragonslayer' or self:GetBuffName(key)
         if a then
             count = count+1
             local age = math.max(0,now-a.timestamp)
@@ -78,7 +81,7 @@ function FB:UpdateCastBar()
             elseif estimate and age < estimate then
                 paint(count,name,1-age/estimate,string.format('~%ds',math.ceil(estimate-age)),note,false)
             else
-                paint(count,name,1,'Awaiting drop',note,false)
+                paint(count,name,1,'Waiting',note,false)
             end
         elseif t and t.identityVerified and t.source == 'Local' and now >= t.lastDrop and now-t.lastDrop < 5 then
             count=count+1
@@ -93,7 +96,7 @@ function FB:UpdateCastBar()
     if not frame then return end
     for i=count+1,#rows do rows[i]:Hide() end
     if count == 0 then frame:Hide(); return end
-    frame:SetHeight(count*48)
+    frame:SetHeight(count*32)
     frame:Show()
 end
 local function layout()

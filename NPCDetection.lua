@@ -517,8 +517,7 @@ function FB:CaptureNPCMessage(
         event = event,
         faction = self.faction,
 
-        realm = GetRealmName()
-            or "Unknown",
+        realm = self:GetRealmIdentity(),
 
         zone = GetRealZoneText()
             or "Unknown",
@@ -688,8 +687,7 @@ function FB:ConfirmNPCBuffDrop(
         message = "Fresh aura confirmed",
         faction = self.faction,
 
-        realm = GetRealmName()
-            or "Unknown",
+        realm = self:GetRealmIdentity(),
 
         zone = GetRealZoneText(),
         identity = pending.identity,

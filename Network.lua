@@ -38,7 +38,7 @@ FB.Network = {
 
 function FB:InitializeNetwork()
     if self.db.networkEnabled == nil then
-        self.db.networkEnabled = false
+        self.db.networkEnabled = true
     end
 
     self.db.networkReports =
@@ -447,7 +447,7 @@ function FB:BroadcastNetworkTimer(
         self:GetCurrentTime()
 
     if type(timestamp) ~= "number"
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp > 120 then
 
         return false
@@ -565,6 +565,8 @@ function FB:HandleNetworkMessage(
     local now =
         self:GetCurrentTime()
 
+    if self.HandleCommunityMessage and self:HandleCommunityMessage(message, sender) then return true end
+
     local testVersion,
         testTimestamp,
         testFaction = string.match(
@@ -580,9 +582,11 @@ function FB:HandleNetworkMessage(
             ~= self.Network.version
             or testFaction ~= self.faction
             or not testTimestamp
-            or testTimestamp > now
+            or testTimestamp > now + 10
             or now - testTimestamp > 120 then
 
+            self.Network.rejected = self.Network.rejected + 1
+            self:NetworkDebug("Test rejected: version, faction or timestamp invalid.")
             return false
         end
 
@@ -613,7 +617,7 @@ function FB:HandleNetworkMessage(
         ~= self.Network.version
         or faction ~= self.faction
         or not timestamp
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp > 120
         or not self:GetBuffConfig(buffKey)
         or not self:IsBuffAvailable(buffKey) then
@@ -623,6 +627,8 @@ function FB:HandleNetworkMessage(
 
         return false
     end
+
+    timestamp = math.min(timestamp, now)
 
     local reporterKey =
         self:NormalizeNetworkSender(sender)
@@ -653,7 +659,7 @@ function FB:HandleNetworkMessage(
         faction = faction,
 
         realm =
-            GetRealmName() or "Unknown",
+            self:GetRealmIdentity(),
 
         layer = "unknown",
         verified = false,
@@ -822,6 +828,9 @@ function FB:ShowNetworkStatus()
         .. #self.Network.queue
     )
 
+    self:Print(
+        "Clock tolerance: 10 seconds"
+    )
     self:Print(
         "Rejected: "
         .. self.Network.rejected
@@ -1012,6 +1021,8 @@ frame:SetScript(
             or not FB.db.syncEnabled then
 
             FB.Network.queue = {}
+            if FB.CommunityTick then FB:CommunityTick() end
+            if FB.RefreshCommunityPanel then FB:RefreshCommunityPanel() end
             return
         end
 
@@ -1030,6 +1041,8 @@ frame:SetScript(
 
         FB:ProcessNetworkQueue()
         FB:CleanupNetworkReports()
+        if FB.CommunityTick then FB:CommunityTick() end
+        if FB.RefreshCommunityPanel then FB:RefreshCommunityPanel() end
     end
 )
 

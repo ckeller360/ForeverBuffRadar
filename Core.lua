@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.2"
+FB.version = "0.1.3"
 FB.initialized = false
 
 FB.defaults = {
@@ -24,6 +24,7 @@ FB.defaults = {
     scale = 0.80,
     uiOpacity = 0.50,
     compactMode = true,
+    radarExpanded = false,
     showPersonal = true,
     showSource = true,
     showMinimap = true,
@@ -53,7 +54,10 @@ FB.defaults = {
     -- Communication
     syncEnabled = true,
     broadcastEnabled = true,
-    networkEnabled = false,
+    networkEnabled = true,
+    communityVisible = false,
+    communityShareZone = false,
+    realmMode = "auto",
 
     -- Layer tracking
     layerTrackingEnabled = false,
@@ -198,6 +202,8 @@ function FB:ValidateSavedSettings()
         "syncEnabled",
         "broadcastEnabled",
         "networkEnabled",
+        "communityVisible",
+        "communityShareZone",
         "layerTrackingEnabled",
     }
 
@@ -295,6 +301,18 @@ function FB:MigrateDatabase()
     end
 end
 
+function FB:GetRealmIdentity()
+    local mode = self.db and self.db.realmMode
+    if mode == "pvp" then return "PvP" end
+    if mode == "pve" then return "PvE" end
+    local name = GetRealmName and GetRealmName()
+    if type(name) == "string" and name:match("%S") then return name end
+    name = GetNormalizedRealmName and GetNormalizedRealmName()
+    if type(name) == "string" and name:match("%S") then return name end
+    -- Preserve legacy blank-realm storage until a realm is explicitly selected.
+    return ""
+end
+
 function FB:Initialize()
     if self.initialized then
         return
@@ -327,8 +345,7 @@ function FB:Initialize()
         or "Unknown"
 
     self.realm =
-        GetRealmName()
-        or "Unknown"
+        self:GetRealmIdentity()
 
     self:MigrateDatabase()
     self:ValidateSavedSettings()
@@ -345,7 +362,7 @@ function FB:Initialize()
         "Faction: "
         .. self.faction
         .. " | Realm: "
-        .. self.realm
+        .. (self.realm ~= "" and self.realm or "Unknown (automatic local scope)")
     )
 
     self:Print(
@@ -437,7 +454,7 @@ function FB:ResetCurrentTimers()
 
     self:Print(
         "Local timers cleared for "
-        .. self.realm
+        .. (self.realm ~= "" and self.realm or "Unknown (automatic local scope)")
         .. " / "
         .. self.faction
         .. "."
@@ -462,6 +479,9 @@ function FB:ShowHelp()
 
     self:Print(
         "/fb status - Show buff timers"
+    )
+    self:Print(
+        "/fb realm - Show or select realm scope"
     )
 
     self:Print(
@@ -548,6 +568,15 @@ SlashCmdList["FOREVERBUFFS"] =
 
         elseif msg == "help" then
             FB:ShowHelp()
+
+        elseif msg == "realm pvp" or msg == "realm pve" or msg == "realm auto" then
+            FB.db.realmMode = msg:sub(7)
+            FB:Print("Realm selection saved. Reloading to switch storage scope.")
+            ReloadUI()
+
+        elseif msg == "realm" then
+            FB:Print("Realm: " .. (FB.realm ~= "" and FB.realm or "Unknown"))
+            FB:Print("Use /fb realm pvp, /fb realm pve, or /fb realm auto.")
 
         elseif msg == "status" then
             if FB.ShowStatus then

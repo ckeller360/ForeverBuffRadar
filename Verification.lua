@@ -166,7 +166,7 @@ function FB:SubmitVerificationReport(
     local now = self:GetCurrentTime()
 
     if not timestamp
-        or timestamp > now
+        or timestamp > now + 10
         or timestamp <
             now - self.Verification.reportLifetime then
 

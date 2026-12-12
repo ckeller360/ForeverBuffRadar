@@ -53,7 +53,7 @@ end
 
 function FB:GetSyncScope()
     return (
-        GetRealmName() or "Unknown"
+        self:GetRealmIdentity()
     ) .. ":" .. (
         self.faction or "Unknown"
     )
@@ -372,11 +372,13 @@ function FB:SaveSyncReport(
 
     if not timestamp
         or timestamp ~= math.floor(timestamp)
-        or timestamp > now
+        or timestamp > now + 10
         or now - timestamp > self.Sync.maxAge then
 
         return false
     end
+
+    timestamp = math.min(timestamp, now)
 
     local normalized =
         self:NormalizeSyncSender(sender)
@@ -418,7 +420,7 @@ function FB:SaveSyncReport(
         faction = self.faction,
 
         realm =
-            GetRealmName() or "Unknown",
+            self:GetRealmIdentity(),
 
         verified = false,
         identityVerified = false,
@@ -517,7 +519,7 @@ function FB:GetLatestRemoteReport(buffKey)
     ) do
         if report.buff == buffKey
             and report.faction == self.faction
-            and report.realm == GetRealmName()
+            and report.realm == self:GetRealmIdentity()
             and type(report.timestamp) == "number"
             and report.timestamp <= now
             and now - report.timestamp
@@ -721,7 +723,7 @@ function FB:CleanupSync()
             storage[index]
 
         if type(report.timestamp) ~= "number"
-            or report.timestamp > now
+            or report.timestamp > now + 10
             or now - report.timestamp
                 > self.Sync.maxAge then
 

@@ -29,7 +29,7 @@ function FB:InitializeSettings()
 
         syncEnabled = true,
         broadcastEnabled = true,
-        networkEnabled = false,
+        networkEnabled = true,
 
         locked = false,
         uiHidden = false,
@@ -594,6 +594,7 @@ function FB:RestoreAppearance()
     self.db.scale = 0.80
     self.db.uiOpacity = 0.50
     self.db.compactMode = true
+    self.db.radarExpanded = false
     self.db.showPersonal = true
     self.db.showSource = true
     self.db.showMinimap = true
@@ -861,7 +862,7 @@ function FB:CreateSettings()
 
     checkbox(
         "compactMode",
-        "Compact mode"
+        "Compact dashboard details"
     )
 
     checkbox(

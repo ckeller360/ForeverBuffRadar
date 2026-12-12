@@ -24,8 +24,7 @@ function FB:GetCalibrationStorage()
     self.db.calibration =
         self.db.calibration or {}
 
-    local realm = GetRealmName
-        and GetRealmName() or "Unknown"
+    local realm = self:GetRealmIdentity()
 
     local scope = realm
         .. ":"

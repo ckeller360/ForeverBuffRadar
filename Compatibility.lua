@@ -271,9 +271,7 @@ function FB:ShowClientInformation()
     self:Print(
         "Realm: "
         .. tostring(
-            GetRealmName
-            and GetRealmName()
-            or "Unknown"
+            (self:GetRealmIdentity() ~= "" and self:GetRealmIdentity() or "Unknown (manual selection available)")
         )
     )
 
