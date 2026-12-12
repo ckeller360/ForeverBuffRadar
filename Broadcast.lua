@@ -480,11 +480,7 @@ function FB:HandleIncomingBroadcast(
 
         self:SendAlert(
             self:GetBuffName(buffKey)
-            .. " incoming in "
-            .. (
-                self:GetBuffCity(buffKey)
-                or "the capital"
-            )
+            .. " incoming"
             .. "! (Player report)",
             "incoming:" .. buffKey
         )
@@ -632,11 +628,7 @@ function FB:TestBroadcastAlert()
     local message =
         "[TEST] "
         .. self:GetBuffName(buffKey)
-        .. " incoming in "
-        .. (
-            self:GetBuffCity(buffKey)
-            or "the capital"
-        )
+        .. " incoming"
         .. "!"
 
     if self.SendAlert then

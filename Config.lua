@@ -176,12 +176,20 @@ FB.BuffOrder = {
 FB.BuffDistributionZones = {
     Horde = {
         "Orgrimmar",
+        "Undercity",
+        "Thunder Bluff",
+        "The Barrens",
+        "Barrens",
+        "Crossroads",
         "Razor Hill",
         "The Crossroads",
     },
 
     Alliance = {
         "Stormwind City",
+        "Stormwind",
+        "Ironforge",
+        "Darnassus",
         "Goldshire",
         "Lakeshire",
         "Sentinel Hill",

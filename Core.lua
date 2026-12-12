@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.4"
+FB.version = "0.1.4.1"
 FB.initialized = false
 
 FB.defaults = {
@@ -318,6 +318,7 @@ function FB:Initialize()
         return
     end
 
+    self.firstInstall = type(ForeverBuffsDB) ~= "table" or next(ForeverBuffsDB) == nil
     if type(ForeverBuffsDB) ~= "table" then
         ForeverBuffsDB = {}
     end
@@ -335,6 +336,7 @@ function FB:Initialize()
     )
 
     self.db = ForeverBuffsDB
+    if self.db.wizardComplete == nil then self.db.wizardComplete = not self.firstInstall end
 
     self.player =
         UnitName("player")

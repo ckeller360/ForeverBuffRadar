@@ -47,16 +47,8 @@ end
 function FB:IsInBuffCity(buffKey)
     buffKey = buffKey or "onyxia"
 
-    local city =
-        self:GetBuffCity(buffKey)
-
-    if not city then
-        return false
-    end
-
-    return self:NormalizeNPCText(
-        GetRealZoneText()
-    ) == self:NormalizeNPCText(city)
+    return self:IsBuffAvailable(buffKey)
+        and self:IsInDistributionZone()
 end
 
 function FB:IsInDistributionZone()
@@ -744,9 +736,8 @@ function FB:OnPersonalBuffObserved(
     end
 
     -- Personal acquisition fallback, never a verified city-wide drop.
-    if buffKey ~= "warchief" and buffKey ~= "stormwind" then return end
+    if not self:IsBuffAvailable(buffKey) then return end
     if reason ~= "gained" and reason ~= "refreshed" then return end
-    if not self:IsInBuffCity(buffKey) then return end
     local config = self:GetBuffConfig(buffKey)
     if not config or type(aura.name) ~= "string" or
         string.lower(aura.name) ~= string.lower(config.buffName) then return end

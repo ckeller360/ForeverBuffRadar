@@ -696,11 +696,7 @@ function FB:HandleNetworkMessage(
 
         self:SendAlert(
             self:GetBuffName(buffKey)
-            .. " drop reported in "
-            .. (
-                self:GetBuffCity(buffKey)
-                or "the capital"
-            )
+            .. " drop reported"
             .. ". (Player report)",
 
             "reported:" .. buffKey

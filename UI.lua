@@ -25,13 +25,14 @@ function FB:InitializeUISettings() end
 function FB:SelectRadarTab(tab) self.UI.tab=tab; self.db.radarExpanded=true; self.db.uiHidden=false; self:ApplyUISettings() end
 function FB:ApplyUISettings()
  local u=self.UI; if not u.frame then return end
- local expanded=self.db.radarExpanded; u.frame:SetScale(self.db.scale or 1); u.frame:SetAlpha(1); for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; u.frame:SetShown(not self.db.uiHidden); u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 866 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or 334) or 46)
+ local expanded=self.db.radarExpanded; u.frame:SetScale(self.db.scale or 1); u.frame:SetAlpha(1); for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; u.frame:SetShown(not self.db.uiHidden); u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 895 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or 334) or 46)
  for k,p in pairs(u.panels) do p:SetShown(k==u.tab); u.tabs[k].bg:SetColorTexture(.08,.10,.13,1); u.tabs[k].underline:SetShown(k==u.tab) end
  self:UpdateUI()
 end
 function FB:SetCompactMode(v) self.db.compactMode=v; self.db.radarExpanded=not v; self:ApplyUISettings() end
 function FB:ToggleUI() if not self.UI.frame then self:CreateUI() end; self.db.uiHidden=not self.UI.frame:IsShown(); self:ApplyUISettings() end
-function FB:ResetUI() self.db.position=nil; self.db.scale=1; self.db.uiOpacity=.85; self.db.locked=false; self.db.uiHidden=false; self.db.radarExpanded=false; self:RestoreUIPosition(); self:ApplyUISettings() end
+function FB:ResetUI() self.db.position=nil; self.db.scale=1; self.db.uiOpacity=.85; self.db.locked=false; self.db.uiHidden=false; self.db.radarExpanded=false
+ self:RestoreUIPosition(); self:ApplyUISettings() end
 local function whisperDeveloper()
  local tag='Pecirous#1475'; local ok=false
  if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo and ChatFrame_SendBNetTell then
@@ -43,7 +44,12 @@ function FB:CreateUI()
  local u=self.UI; if u.frame then return end
  local f=CreateFrame('Frame','ForeverBuffRadarUnified',UIParent); u.frame=f; f:SetSize(290,46); f:SetClampedToScreen(true); f:SetMovable(true); f:EnableMouse(true); f:SetFrameStrata('MEDIUM'); u.backdrops={}; local border=rect(f,.60,.48,.27,1); border:ClearAllPoints(); border:SetPoint('TOPLEFT'); border:SetPoint('TOPRIGHT'); border:SetHeight(1); for _,side in ipairs({'LEFT','RIGHT','BOTTOM'}) do local t=f:CreateTexture(nil,'BACKGROUND'); t:SetColorTexture(.60,.48,.27,1); if side=='BOTTOM' then t:SetPoint('BOTTOMLEFT'); t:SetPoint('BOTTOMRIGHT'); t:SetHeight(1) else t:SetPoint('TOP'..side); t:SetPoint('BOTTOM'..side); t:SetWidth(1) end end
  local h=CreateFrame('Button',nil,f); h:SetPoint('TOPLEFT',1,-1); h:SetSize(288,44); table.insert(u.backdrops,rect(h,.045,.055,.075,1)); h:RegisterForDrag('LeftButton'); h:SetScript('OnDragStart',function() if not FB.db.locked then f:StartMoving() end end); h:SetScript('OnDragStop',function() f:StopMovingOrSizing(); FB:SaveUIPosition() end); h:SetScript('OnClick',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
- local emblem=h:CreateTexture(nil,'ARTWORK'); emblem:SetPoint('TOPLEFT',8,-8); emblem:SetSize(28,28); emblem:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\Radar'); emblem:SetVertexColor(unpack(gold)); text(h,43,4,'Buff Radar',gold,17); u.status=text(h,43,25,'Listening',green,10,145); u.arrow=button(h,257,10,26,'v',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
+ local faction=UnitFactionGroup and UnitFactionGroup('player')
+ local tint=faction=='Horde' and {.65,.12,.16} or faction=='Alliance' and {.16,.36,.75} or nil
+ if tint then
+  local glow=h:CreateTexture(nil,'BORDER'); glow:SetPoint('TOPLEFT',2,-2); glow:SetSize(40,40); glow:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\FactionGlow'); glow:SetVertexColor(tint[1],tint[2],tint[3],.48)
+ end
+ local emblem=h:CreateTexture(nil,'ARTWORK'); emblem:SetPoint('TOPLEFT',8,-8); emblem:SetSize(28,28); emblem:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\Radar'); if tint then emblem:SetTexture('Interface\\Timer\\'..faction..'-Logo'); emblem:SetVertexColor(1,1,1,1) else emblem:SetVertexColor(unpack(gold)) end; text(h,43,4,'Buff Radar',gold,17); u.status=text(h,43,25,'Listening',green,10,145); u.arrow=button(h,257,10,26,'v',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
  u.icons={}; for i,key in ipairs(self:GetAvailableBuffs()) do u.icons[key]=icon(h,194+(i-1)*30,9,key,26) end
  local body=CreateFrame('Frame',nil,f); u.body=body; body:SetPoint('TOPLEFT',1,-47); body:SetPoint('BOTTOMRIGHT',-1,1); table.insert(u.backdrops,rect(body,.045,.055,.075,1)); u.panels={}; u.tabs={}; u.tab='Buffs'
  for i,k in ipairs({'Buffs','Community','Settings'}) do local tab=k; u.tabs[k]=button(body,8+(i-1)*92,6,88,k,function() FB:SelectRadarTab(tab) end); local t=u.tabs[k]:CreateTexture(nil,'ARTWORK'); t:SetPoint('BOTTOMLEFT',4,0); t:SetPoint('BOTTOMRIGHT',-4,0); t:SetHeight(2); t:SetColorTexture(unpack(gold)); u.tabs[k].underline=t; local p=CreateFrame('Frame',nil,body); p:SetPoint('TOPLEFT',0,-35); p:SetPoint('BOTTOMRIGHT',0,0); u.panels[k]=p end
@@ -86,6 +92,7 @@ function FB:CreateUI()
  line(p,544); text(p,10,554,'Developer & Feedback',gold,14); text(p,10,576,'Found a bug or have a suggestion?',gray,11); line(p,595); text(p,10,605,'Developer: Pecirous',gold,12)
  local e=CreateFrame('EditBox',nil,p,'InputBoxTemplate'); u.tag=e; e:SetSize(133,24); e:SetPoint('TOPLEFT',14,-626); e:SetAutoFocus(false); e:SetText('Pecirous#1475'); e:SetScript('OnEscapePressed',function(s) s:ClearFocus() end); e:SetScript('OnTextChanged',function(s,user) if user then s:SetText('Pecirous#1475'); s:HighlightText() end end)
  button(p,155,626,123,'Copy BattleTag',function() e:SetFocus(); e:HighlightText(); FB:Print('Press Ctrl+C to copy the BattleTag.') end); local b=button(p,10,658,268,'Whisper Developer',whisperDeveloper); b.bg:SetColorTexture(.35,.11,.08,1); text(p,10,691,'ForeverBuffRadar v'..self.version..' Beta',gray,11,268); text(p,10,714,'Notification presets (click to apply)',gold,12); for i,name in ipairs({'Full','Casual','Farming','Silent','Minimal'}) do local preset=name; button(p,10+((i-1)%3)*90,734+math.floor((i-1)/3)*25,86,name,function() FB:ApplyNotificationPreset(preset); FB:UpdateUI() end) end
+ button(p,10,786,268,'Run Setup Wizard',function() FB:OpenSetupWizard() end)
  self:RestoreUIPosition(); self:ApplyUISettings()
 end
 function FB:UpdateUI()

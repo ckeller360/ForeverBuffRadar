@@ -198,8 +198,8 @@ function FB:OnBuffAnnouncement(buffKey)
     end
 
     local city =
-        self:GetBuffCity(buffKey)
-        or "the capital"
+        (GetSubZoneText and GetSubZoneText() ~= "" and GetSubZoneText())
+        or GetRealZoneText() or "your area"
 
     return self:SendAlert(
         self:GetBuffName(buffKey)
@@ -247,8 +247,8 @@ function FB:OnBuffRecorded(
         self:GetTimer(buffKey)
 
     local city =
-        self:GetBuffCity(buffKey)
-        or "the capital"
+        (GetSubZoneText and GetSubZoneText() ~= "" and GetSubZoneText())
+        or GetRealZoneText() or "your area"
 
     local confirmed =
         timer
@@ -290,8 +290,7 @@ function FB:OnBuffRecorded(
 
         self:SendAlert(
             self:GetBuffName(buffKey)
-            .. " drop reported in "
-            .. city
+            .. " drop reported"
             .. ".",
 
             "reported:" .. buffKey
@@ -394,8 +393,7 @@ function FB:TestAlert(alertType, buffKey)
         message =
             "[TEST] "
             .. name
-            .. " drop reported in "
-            .. city
+            .. " drop reported"
             .. "."
 
     else
