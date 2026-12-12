@@ -92,6 +92,7 @@ function FB:ShowScreenAlert(message, alertKey, force)
 end
 
 function FB:BuffNotificationEnabled(key, kind)
+    if kind == "cast" and key ~= "onyxia" then return false end
     local settings = self.db.buffNotifications or {}
     local entry = settings[key] or {}
     if entry[kind] ~= nil then return entry[kind] end
@@ -586,3 +587,14 @@ frame:SetScript(
     end
 )
 
+
+function FB:ApplyNotificationPreset(name)
+    local profiles={Full={true,true,true,true},Casual={true,true,true,false},Farming={true,false,true,false},Silent={true,false,true,true},Minimal={false,false,false,false}}
+    local p=profiles[name]; if not p then return end
+    self.db.screenAlerts=p[1]; self.db.soundAlerts=p[2]; self.db.castBarEnabled=p[3]; self.db.chatAlerts=name=='Full' or name=='Casual'
+    for _,key in ipairs(self:GetAvailableBuffs()) do
+        local enabled=key=='onyxia' or p[4]
+        self:SetBuffNotification(key,'screen',enabled and p[1]); self:SetBuffNotification(key,'sound',enabled and p[2]); self:SetBuffNotification(key,'cast',enabled and p[3])
+    end
+    self:Print('Notification preset applied: '..name)
+end

@@ -320,8 +320,6 @@ FB.AnnouncementRules = {
             matchMode = "all",
 
             requiredPhrases = {
-                "honor your heroes",
-                "great blow",
                 "false warchief",
                 "rend blackhand",
                 "has fallen",

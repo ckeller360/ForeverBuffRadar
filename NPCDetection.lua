@@ -335,9 +335,7 @@ function FB:ProcessVerifiedAnnouncement(
         local timer =
             self:GetTimer(buffKey)
 
-        local duplicateWindow =
-            self.Config.detection.duplicateWindow
-            or 120
+        local duplicateWindow = buffKey == "warchief" and 15 or (self.Config.detection.duplicateWindow or 120)
 
         if timer
             and timer.lastDrop
@@ -741,11 +739,33 @@ function FB:OnPersonalBuffObserved(
         )
     end
 
-    self:ConfirmNPCBuffDrop(
-        buffKey,
-        aura,
-        reason
-    )
+    if self:ConfirmNPCBuffDrop(buffKey, aura, reason) then
+        return
+    end
+
+    -- Personal acquisition fallback, never a verified city-wide drop.
+    if buffKey ~= "warchief" and buffKey ~= "stormwind" then return end
+    if reason ~= "gained" and reason ~= "refreshed" then return end
+    if not self:IsInBuffCity(buffKey) then return end
+    local config = self:GetBuffConfig(buffKey)
+    if not config or type(aura.name) ~= "string" or
+        string.lower(aura.name) ~= string.lower(config.buffName) then return end
+    local remaining = (aura.expires or 0) - GetTime()
+    if remaining <= 0 or not aura.duration or aura.duration <= 0 or
+        math.abs(aura.duration - remaining) > 15 then return end
+    local now = self:GetCurrentTime()
+    local timer = self:GetTimer(buffKey)
+    if timer and timer.identityVerified and timer.source == "Local" and
+        math.abs(now - timer.lastDrop) < 30 then return end
+    self.NPC.personalAlerts = self.NPC.personalAlerts or {}
+    local last = self.NPC.personalAlerts[buffKey]
+    if last and GetTime() - last < 30 then return end
+    self.NPC.personalAlerts[buffKey] = GetTime()
+    self:ClearPendingNPCDrop(buffKey)
+    if self.ClearLiveAnnouncement then self:ClearLiveAnnouncement(buffKey) end
+    if self.db.confirmedAlerts ~= false then
+        self:SendAlert(self:GetBuffName(buffKey) .. " received!", "confirmed:" .. buffKey)
+    end
 end
 
 function FB:ShowNPCHistory(limit)

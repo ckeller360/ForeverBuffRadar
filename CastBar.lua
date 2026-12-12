@@ -1,7 +1,7 @@
 local FB = ForeverBuffs
 local rows = {}
 local previewUntil = 0
-local elapsed = 0
+local clocks = {}
 local frame
 local function clamp(v, lo, hi, fallback)
     v = tonumber(v)
@@ -56,6 +56,7 @@ local function paint(i, name, value, text, note, green)
     if green then r:SetStatusBarColor(0.13,0.40,0.22) else r:SetStatusBarColor(0.65,0.12,0.12) end
     r.label:SetText(name .. ' - ' .. text)
     r.note:SetText(note)
+    r:SetAlpha(1)
     r:Show()
 end
 function FB:UpdateCastBar()
@@ -73,25 +74,35 @@ function FB:UpdateCastBar()
         local name = key == 'onyxia' and 'Dragonslayer' or self:GetBuffName(key)
         if self:BuffNotificationEnabled(key, "cast") and a then
             count = count+1
-            local age = math.max(0,now-a.timestamp)
+            local clock=clocks[key]
+            if not clock or clock.stamp ~= a.timestamp then
+                clock={stamp=a.timestamp, start=GetTime()-math.max(0,now-a.timestamp)}; clocks[key]=clock
+            end
+            local age=math.max(0,GetTime()-clock.start)
             local estimate = key == 'onyxia' and 8 or nil
             local note = (a.verified and 'Local announcement' or 'Player report') .. ' | timing unverified'
             if a.stage == 'release' then
                 paint(count,name,1,'RELEASE',note,false)
             elseif estimate and age < estimate then
-                paint(count,name,1-age/estimate,string.format('~%ds',math.ceil(estimate-age)),note,false)
+                paint(count,name,1-age/estimate,string.format('~%.1fs',estimate-age),note,false)
             else
-                paint(count,name,1,'Waiting',note,false)
+                paint(count,name,estimate and 0 or 1,'Waiting',note,false)
             end
+        elseif self:BuffNotificationEnabled(key, "cast") and self.NPC and self.NPC.personalAlerts and self.NPC.personalAlerts[key] and GetTime()-self.NPC.personalAlerts[key] < 5 then
+            count=count+1
+            paint(count,name,1,'Buff Received!','Personal aura confirmed',true)
+            rows[count]:SetAlpha(math.min(1,math.max(0,5-(GetTime()-self.NPC.personalAlerts[key]))))
         elseif self:BuffNotificationEnabled(key, "cast") and t and t.identityVerified and t.source == 'Local' and now >= t.lastDrop and now-t.lastDrop < 5 then
             count=count+1
-            paint(count,name,1,'DROPPED','Locally confirmed',true)
+            paint(count,name,1,'Buff Dropped!','Locally confirmed',true)
+            local c=clocks[key..':drop']; if not c or c.stamp~=t.lastDrop then c={stamp=t.lastDrop,start=GetTime()-math.max(0,now-t.lastDrop)}; clocks[key..':drop']=c end
+            rows[count]:SetAlpha(math.min(1,math.max(0,5-(GetTime()-c.start))))
         end
     end
-    if count == 0 and previewUntil > now then
+    if count == 0 and previewUntil > GetTime() then
         count=1
-        local left=previewUntil-now
-        paint(1,'Dragonslayer',left/8,string.format('~%ds',left),'TEST ONLY | no network message',false)
+        local left=previewUntil-GetTime()
+        paint(1,'Dragonslayer',left/8,string.format('~%.1fs',left),'TEST ONLY | no network message',false)
     end
     if not frame then return end
     for i=count+1,#rows do rows[i]:Hide() end
@@ -111,9 +122,6 @@ local driver=CreateFrame('Frame')
 driver:RegisterEvent('PLAYER_LOGIN')
 driver:SetScript('OnEvent',function() if FB.initialized then layout() end end)
 driver:SetScript('OnUpdate',function(_,dt)
-    elapsed=elapsed+dt
-    if elapsed<0.1 then return end
-    elapsed=0
     if FB.initialized then
         if not frame then layout() end
         FB:UpdateCastBar()
@@ -125,7 +133,7 @@ SlashCmdList.FOREVERBUFFSCAST=function(msg)
     local cmd,arg=string.match(string.lower(msg or ''),'^%s*(%S*)%s*(.-)%s*$')
     if cmd=='test' then
         if not FB.db.enabled or not FB.db.castBarEnabled then FB:Print('Enable the addon and cast bar first.'); return end
-        previewUntil=FB:GetCurrentTime()+8
+        previewUntil=GetTime()+8
     elseif cmd=='on' or cmd=='off' then FB.db.castBarEnabled=cmd=='on'
     elseif cmd=='lock' or cmd=='unlock' then FB.db.castBarLocked=cmd=='lock'; layout()
     elseif cmd=='scale' and tonumber(arg) then FB.db.castBarScale=clamp(arg,0.5,1.5,1); layout()

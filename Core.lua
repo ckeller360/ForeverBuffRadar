@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.3.1"
+FB.version = "0.1.4"
 FB.initialized = false
 
 FB.defaults = {

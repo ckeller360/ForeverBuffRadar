@@ -1,6 +1,17 @@
 local FB = ForeverBuffs
 local peers, lastHello, wasConnected = {}, 0, false
 local TTL = 180
+local diag = {sent=0, received=0, rejected=0, requests=0}
+local previewUntil = 0
+local lastRequestPresence = 0
+function FB:RequestCommunityPresence()
+    if not self:CanUseNetwork() then return end
+    local now=self:GetCurrentTime()
+    if now-lastRequestPresence < 10 then return end
+    if self:QueueNetworkMessage("PRESREQ|1|"..self.faction) then lastRequestPresence=now end
+    lastHello=0
+end
+function FB:RefreshPresence() lastHello=0; self:CommunityTick() end
 function FB:GetCommunityPeers()
     local result, now = {}, self:GetCurrentTime()
     if not self:CanUseNetwork() then return result end
@@ -13,17 +24,26 @@ function FB:GetCommunityPeers()
 end
 function FB:HandleCommunityMessage(message, sender)
     if self:HandleConfigSync(message, sender) then return true end
+    if message == 'PRESREQ|1|'..self.faction then
+        diag.requests=diag.requests+1
+        if self.db.communityVisible then lastHello=0 end
+        return true
+    end
     local faction, version, zone = message:match('^PRESENCE|1|(%a+)|([%d%.]+)|([^|]*)$')
-    if not faction then return false end
-    if faction ~= self.faction or #version > 16 or #zone > 80 or #sender > 100 then return true end
+    if not faction then
+        if message:match("^PRESENCE|") then diag.rejected=diag.rejected+1; return true end
+        return false
+    end
+    if faction ~= self.faction or #version > 16 or #zone > 80 or #sender > 100 then diag.rejected=diag.rejected+1; return true end
     local key = self:NormalizeNetworkSender(sender)
-    if key == '' then return true end
+    if key == '' then diag.rejected=diag.rejected+1; return true end
     if not peers[key] then
         local count = 0
         for _ in pairs(peers) do count = count + 1 end
-        if count >= 500 then return true end
+        if count >= 500 then diag.rejected=diag.rejected+1; return true end
     end
-    peers[key] = {name=sender, version=version, zone=zone:gsub('[%c|]',''), seen=self:GetCurrentTime()}
+    diag.received=diag.received+1
+    peers[key] = {name=sender, version=version, zone=(zone == '-' and '' or zone):gsub('[%c|]',''), seen=self:GetCurrentTime()}
     return true
 end
 function FB:CommunityTick()
@@ -36,10 +56,10 @@ function FB:CommunityTick()
     if not wasConnected then lastHello = 0 end
     wasConnected = true
     self:GetCommunityPeers()
-    if not self.db.communityVisible or now-lastHello < 60 or #self.Network.queue > 0 or (self.Broadcast and self.Broadcast.queue and #self.Broadcast.queue > 0) then return end
+    if not self.db.communityVisible or now-lastHello < 30 then return end
     local zone = self.db.communityShareZone and GetRealZoneText and GetRealZoneText() or ''
     zone = tostring(zone or ''):gsub('[|;%c]',''):sub(1,80)
-    if self:SendNetworkMessage(table.concat({'PRESENCE','1',self.faction,self.version,zone},'|')) then lastHello = now end
+    if self:SendNetworkMessage(table.concat({'PRESENCE','1',self.faction,self.version,zone ~= '' and zone or '-'},'|')) then lastHello = now; diag.sent=diag.sent+1; diag.lastSent=now end
 end
 function FB:OpenCommunityRadar() self:CreateUI(); self:SelectRadarTab('Community') end
 function FB:RefreshCommunityPanel() if self.UpdateUI then self:UpdateUI() end end
@@ -85,4 +105,39 @@ function FB:HandleConfigSync(message, sender)
     self.Community.rules[key]={sender=npc,phrase=phrase,spellID=id,duration=duration,firstObserved=now,observations=0,validated=false,importedFrom=sender}
     self:Print('Imported candidate rule for '..self:GetBuffName(key)..'; awaiting local validation.')
     return true
+end
+
+function FB:GetCommunityDisplayPeers()
+    local result=self:GetCommunityPeers()
+    if self:GetCurrentTime()<previewUntil then
+        table.insert(result,1,{name="[TEST] Radar",version=self.version,zone="Local preview only",test=true})
+    end
+    return result
+end
+function FB:ShowCommunityDiagnostics()
+    local now=self:GetCurrentTime()
+    local last=diag.lastSent and tostring(math.max(0,now-diag.lastSent)).."s ago" or "never"
+    self:Print("Community diagnostics (this session): network "..(self:CanUseNetwork() and "ready" or "not ready")..", presence "..(self.db.communityVisible and "on" or "off"))
+    self:Print("Presence submitted: "..diag.sent.."; last: "..last.."; received: "..diag.received.."; rejected: "..diag.rejected.."; requests received: "..diag.requests)
+    self:Print("Submission is not proof of delivery. Real peer required for network verification.")
+    previewUntil=now+30
+    self.UI.page=1
+    self:UpdateUI()
+end
+
+function FB:GetCommunitySummary()
+    local zones, count, hidden, newer, older, latest = {},0,0,0,0,nil
+    local function versionNumber(v)
+        local a,b,c,d=tostring(v):match('^(%d+)%.(%d+)%.(%d+)%.?(%d*)$')
+        if not a then return nil end
+        return tonumber(a)*1000000000+tonumber(b)*1000000+tonumber(c)*1000+(tonumber(d) or 0)
+    end
+    local own=versionNumber(self.version)
+    for _,p in ipairs(self:GetCommunityPeers()) do
+        if p.zone=='' then hidden=hidden+1 elseif not zones[p.zone] then zones[p.zone]=true; count=count+1 end
+        local v=versionNumber(p.version)
+        if v and own then if v>own then newer=newer+1 elseif v<own then older=older+1 end end
+        if not latest or p.seen>latest then latest=p.seen end
+    end
+    return {zones=count,hidden=hidden,newer=newer,older=older,last=latest and tostring(math.max(0,self:GetCurrentTime()-latest))..'s ago' or 'never'}
 end
