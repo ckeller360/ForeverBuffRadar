@@ -739,8 +739,11 @@ function FB:OnPersonalBuffObserved(
     if not self:IsBuffAvailable(buffKey) then return end
     if reason ~= "gained" and reason ~= "refreshed" then return end
     local config = self:GetBuffConfig(buffKey)
-    if not config or type(aura.name) ~= "string" or
-        string.lower(aura.name) ~= string.lower(config.buffName) then return end
+    if not config then return end
+    local identified = self:GetBuffBySpellID(aura.spellID)
+    if identified ~= buffKey and (type(aura.name) ~= "string" or
+        type(config.buffName) ~= "string" or
+        string.lower(aura.name) ~= string.lower(config.buffName)) then return end
     local remaining = (aura.expires or 0) - GetTime()
     if remaining <= 0 or not aura.duration or aura.duration <= 0 or
         math.abs(aura.duration - remaining) > 15 then return end

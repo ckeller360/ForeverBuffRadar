@@ -148,6 +148,11 @@ function FB:LeaveNetwork()
     self:UpdateUI()
 end
 
+function FB:CanQueueBroadcast()
+    return self.initialized and self.db.enabled and self.db.syncEnabled
+        and self.db.networkEnabled and self.db.broadcastEnabled ~= false
+end
+
 function FB:CanUseNetwork()
     return self.initialized
         and self.db.enabled
@@ -234,7 +239,7 @@ function FB:TransmitNetworkMessage(message)
     local kind, stamp = message:match("^(%u+)|%d+|[^|]+|(%d+)|")
     if kind == "TIMER" or kind == "INCOMING" or kind == "AURA" then
         local age = now - tonumber(stamp)
-        if self.db.broadcastEnabled == false or age < 0
+        if self.db.broadcastEnabled == false or age < -10
             or age > (kind == "INCOMING" and 90 or 120) then
             return false
         end
@@ -294,7 +299,7 @@ function FB:TransmitNetworkMessage(message)
 end
 
 function FB:QueueNetworkMessage(message)
-    if not self:CanUseNetwork()
+    if not self:CanQueueBroadcast()
         or type(message) ~= "string" then
 
         return false
@@ -345,7 +350,7 @@ function FB:SendNetworkMessage(message)
 end
 
 function FB:ProcessNetworkQueue()
-    if self.db.broadcastEnabled == false then
+    if not self:CanQueueBroadcast() then
         self.Network.queue = {}
         return
     end
@@ -425,7 +430,7 @@ function FB:BroadcastNetworkTimer(
     timestamp
 )
     if (self.faction == "Alliance" and self.GetCommunityRule and self:GetCommunityRule(buffKey))
-        or not self:CanUseNetwork()
+        or not self:CanQueueBroadcast()
         or self.db.broadcastEnabled == false
         or not self:IsBuffAvailable(buffKey) then
 
@@ -535,11 +540,13 @@ end
 
 -- Fresh personal observations are not verified world drops.
 function FB:BroadcastPersonalAura(buffKey, timestamp)
-    if not self:CanUseNetwork() or self.db.broadcastEnabled == false
+    if not self:CanQueueBroadcast() or self.db.broadcastEnabled == false
         or not self:IsBuffAvailable(buffKey) then return false end
     local message = table.concat({"AURA", tostring(self.Network.version), buffKey,
         tostring(math.floor(timestamp)), self.faction}, "|")
-    return self:TransmitNetworkMessage(message) or self:QueueNetworkMessage(message)
+    local accepted = self:TransmitNetworkMessage(message) or self:QueueNetworkMessage(message)
+    self:NetworkDebug("Aura " .. buffKey .. (accepted and " accepted for transmission" or " not queued"))
+    return accepted
 end
 
 function FB:HandlePersonalAuraReport(message, sender)
@@ -859,6 +866,8 @@ function FB:ShowNetworkStatus()
         .. #self.Network.queue
     )
 
+    self:Print("Broadcast enabled: " .. tostring(self.db.broadcastEnabled ~= false))
+    self:Print("Reported alerts enabled: " .. tostring(self.db.reportedAlerts ~= false))
     self:Print(
         "Clock tolerance: 10 seconds"
     )
@@ -1006,6 +1015,7 @@ frame:SetScript(
                 _, _, _, _, _,
                 channelID = ...
 
+            FB:UpdateNetworkStatus()
             if not FB:CanUseNetwork()
                 or tonumber(channelID)
                     ~= tonumber(

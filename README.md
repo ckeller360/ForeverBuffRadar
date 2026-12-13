@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.4.3 | WoW Forever | Creator: Pecirous
+Beta 0.1.4.4 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -8,6 +8,13 @@ Live world buff notifications for players questing, leveling and farming away fr
 1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffRadar`, with `ForeverBuffRadar.toc` directly inside it.
 2. Enable ForeverBuffRadar on the character selection AddOns screen. Log in or `/reload`.
 3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde needs no manual setup; Alliance detection still requires community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
+
+## New in 0.1.4.4
+- Queue fresh reports during temporary channel disconnects and retry after reconnect within the existing freshness window.
+- Align outgoing clock tolerance with receiving validation.
+- Refresh channel ID before processing incoming messages.
+- Accept known spell IDs for fresh personal aura detection.
+- Network status shows broadcast and reported-alert settings.
 
 ## New in 0.1.4.3
 

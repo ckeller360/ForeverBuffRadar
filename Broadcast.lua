@@ -42,7 +42,6 @@ function FB:CanBroadcast()
         and self.db.broadcastEnabled
         and self.db.networkEnabled
         and self.Network
-        and self.Network.connected
 end
 
 function FB:SaveBroadcastHistory(entry)
