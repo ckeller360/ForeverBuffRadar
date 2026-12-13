@@ -10,6 +10,7 @@ Live world buff notifications for players questing, leveling and farming away fr
 3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde needs no manual setup; Alliance detection still requires community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
 
 ## New in 0.1.4.2
+- Classic circular radar launcher artwork with transparent outer edges and animated sweep.
 - Independent radar launcher: left-click toggles the dashboard, right-click opens Settings, Shift-drag moves the icon.
 - Smooth dashboard visibility and animated scaling; 1% scale and backdrop opacity adjustments.
 - Use `/fbui icon` to reset the launcher position.
