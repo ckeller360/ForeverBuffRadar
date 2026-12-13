@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.3.1 | WoW Forever | Creator: Pecirous
+Beta 0.1.4.2 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -8,6 +8,18 @@ Live world buff notifications for players questing, leveling and farming away fr
 1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffRadar`, with `ForeverBuffRadar.toc` directly inside it.
 2. Enable ForeverBuffRadar on the character selection AddOns screen. Log in or `/reload`.
 3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde needs no manual setup; Alliance detection still requires community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
+
+## New in 0.1.4.2
+- Independent radar launcher: left-click toggles the dashboard, right-click opens Settings, Shift-drag moves the icon.
+- Smooth dashboard visibility and animated scaling; 1% scale and backdrop opacity adjustments.
+- Use `/fbui icon` to reset the launcher position.
+
+## New in 0.1.4.1
+- Expanded cross-zone detection and location-independent personal aura notifications.
+- Faction emblems and subtle faction-colored glows.
+- First-time setup wizard; existing players can reopen it in Settings.
+- Hourly Activity Insights with AM/PM labels.
+- Expanded locations and multiplayer delivery remain subject to live beta testing.
 
 ## Commands
 - `/fb` — help; `/fbsettings` — settings; `/fbui` — tracker controls.

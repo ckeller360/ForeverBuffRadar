@@ -22,16 +22,42 @@ end
 function FB:SaveUIPosition() local p,_,rp,x,y=self.UI.frame:GetPoint(); self.db.position={point=p,relativePoint=rp,x=x,y=y} end
 function FB:RestoreUIPosition() local p=self.db.position or {}; local f=self.UI.frame; f:ClearAllPoints(); f:SetPoint(p.point or 'CENTER',UIParent,p.relativePoint or 'CENTER',p.x or 0,p.y or 0) end
 function FB:InitializeUISettings() end
-function FB:SelectRadarTab(tab) self.UI.tab=tab; self.db.radarExpanded=true; self.db.uiHidden=false; self:ApplyUISettings() end
+function FB:SelectRadarTab(tab) self.UI.visibilityAnimating=false; self.UI.tab=tab; self.db.radarExpanded=true; self.db.uiHidden=false; self:ApplyUISettings() end
 function FB:ApplyUISettings()
  local u=self.UI; if not u.frame then return end
- local expanded=self.db.radarExpanded; u.frame:SetScale(self.db.scale or 1); u.frame:SetAlpha(1); for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; u.frame:SetShown(not self.db.uiHidden); u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 895 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or 334) or 46)
+ local expanded=self.db.radarExpanded; if not u.scaleAnimating then u.frame:SetScale(self.db.scale or 1) end; if not u.visibilityAnimating then u.frame:SetAlpha(1) end; for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; if not u.visibilityAnimating then u.frame:SetShown(not self.db.uiHidden) end; u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 895 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or 334) or 46)
  for k,p in pairs(u.panels) do p:SetShown(k==u.tab); u.tabs[k].bg:SetColorTexture(.08,.10,.13,1); u.tabs[k].underline:SetShown(k==u.tab) end
  self:UpdateUI()
 end
 function FB:SetCompactMode(v) self.db.compactMode=v; self.db.radarExpanded=not v; self:ApplyUISettings() end
-function FB:ToggleUI() if not self.UI.frame then self:CreateUI() end; self.db.uiHidden=not self.UI.frame:IsShown(); self:ApplyUISettings() end
-function FB:ResetUI() self.db.position=nil; self.db.scale=1; self.db.uiOpacity=.85; self.db.locked=false; self.db.uiHidden=false; self.db.radarExpanded=false
+function FB:ToggleUI() if not self.UI.frame then self:CreateUI() end; self.UI.visibilityAnimating=false; self.db.uiHidden=not self.db.uiHidden; self:ApplyUISettings() end
+function FB:ToggleRadarLauncher()
+ local u=self.UI; if not u.frame then self:CreateUI() end
+ self.db.uiHidden=not self.db.uiHidden
+ if not self.db.uiHidden and not u.frame:IsShown() then u.frame:SetAlpha(0); u.frame:Show() end
+ u.visibilityAnimating=true; self:ApplyUISettings()
+end
+function FB:CreateRadarLauncher()
+ local u=self.UI; if u.launcher then return end
+ local b=CreateFrame('Button','ForeverBuffRadarLauncher',UIParent); u.launcher=b
+ b:SetSize(36,36); b:SetFrameStrata('HIGH'); b:SetFrameLevel(50); b:SetClampedToScreen(true); b:SetMovable(true); b:EnableMouse(true); b:RegisterForClicks('LeftButtonUp','RightButtonUp'); b:RegisterForDrag('LeftButton')
+ local pos=self.db.launcherPosition
+ if type(pos)=='table' and type(pos.x)=='number' and type(pos.y)=='number' then b:SetPoint('CENTER',UIParent,'BOTTOMLEFT',pos.x,pos.y) else b:SetPoint('CENTER',UIParent,'CENTER',-240,80) end
+ local glow=b:CreateTexture(nil,'BACKGROUND'); glow:SetPoint('CENTER'); glow:SetSize(48,48); glow:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\LauncherGlow'); u.launcherGlow=glow
+ local art=b:CreateTexture(nil,'ARTWORK'); art:SetAllPoints(); art:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\LauncherRadar'); u.launcherArt=art
+ local sweep=b:CreateTexture(nil,'OVERLAY'); sweep:SetAllPoints(); sweep:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\LauncherSweep'); u.launcherSweep=sweep
+ b:SetScript('OnClick',function(_,key) if u.launcherDragged then u.launcherDragged=false; return end; if key=='RightButton' then u.visibilityAnimating=false; FB:ToggleSettings() else FB:ToggleRadarLauncher() end end)
+ b:SetScript('OnMouseDown',function() u.launcherDragged=false end)
+ b:SetScript('OnDragStart',function() if not IsShiftKeyDown or not IsShiftKeyDown() then return end; u.launcherDragged=true; b:StartMoving(); if GameTooltip then GameTooltip:Hide() end end)
+ b:SetScript('OnDragStop',function() if not u.launcherDragged then return end; b:StopMovingOrSizing(); local x,y=b:GetCenter(); if x and y then FB.db.launcherPosition={x=x,y=y}; b:ClearAllPoints(); b:SetPoint('CENTER',UIParent,'BOTTOMLEFT',x,y) end end)
+ b:SetScript('OnEnter',function() u.launcherHover=true; if not GameTooltip then return end; GameTooltip:SetOwner(b,'ANCHOR_RIGHT'); GameTooltip:AddLine('ForeverBuffRadar',1,.82,0); for _,key in ipairs(FB:GetAvailableBuffs()) do local remaining=FB:GetPersonalRemaining(key); GameTooltip:AddLine(FB:GetBuffName(key)..': '..(remaining and remaining>0 and FB:FormatTime(remaining) or 'Inactive'),.8,.8,.8) end; GameTooltip:AddLine('Left-click: Show / hide'); GameTooltip:AddLine('Right-click: Settings'); GameTooltip:AddLine('Shift-drag: Move icon'); GameTooltip:Show() end)
+ b:SetScript('OnLeave',function() u.launcherHover=false; if GameTooltip then GameTooltip:Hide() end end)
+ b:Show()
+end
+function FB:ResetRadarLauncher()
+ self.db.launcherPosition=nil; self:CreateUI(); self:CreateRadarLauncher(); local b=self.UI.launcher; b:ClearAllPoints(); b:SetPoint('CENTER',UIParent,'CENTER',-240,80); b:Show()
+end
+function FB:ResetUI() self.UI.visibilityAnimating=false; self.UI.scaleAnimating=false; self.db.position=nil; self.db.scale=1; self.db.uiOpacity=.85; self.db.locked=false; self.db.uiHidden=false; self.db.radarExpanded=false
  self:RestoreUIPosition(); self:ApplyUISettings() end
 local function whisperDeveloper()
  local tag='Pecirous#1475'; local ok=false
@@ -78,9 +104,14 @@ function FB:CreateUI()
  for i,opt in ipairs(options) do local key=opt[1]; toggle(10+((i-1)%2)*140,6+math.floor((i-1)/2)*22,130,opt[2],function() return FB.db[key] end,function(v) FB:ApplySetting(key,v); if key=="communityVisible" or key=="communityShareZone" then FB:RefreshPresence() end end) end
  local function adjust(y,key,title,lo,hi)
   text(p,10,y,title,gold,12); local v=text(p,235,y,'',gray,12,43)
-  local sl=CreateFrame('Slider',nil,p); sl:SetPoint('TOPLEFT',10,-(y+17)); sl:SetSize(268,12); sl:SetOrientation('HORIZONTAL'); sl:SetMinMaxValues(lo,hi); sl:SetValueStep(.05); if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+  local sl=CreateFrame('Slider',nil,p); sl:SetPoint('TOPLEFT',10,-(y+17)); sl:SetSize(268,12); sl:SetOrientation('HORIZONTAL'); sl:SetMinMaxValues(lo,hi); sl:SetValueStep(.01); if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
   rect(sl,.16,.20,.24,1); sl:SetThumbTexture('Interface\\Buttons\\UI-SliderBar-Button-Horizontal'); sl:GetThumbTexture():SetSize(16,20); sl:SetValue(FB.db[key] or 1)
-  sl:SetScript('OnValueChanged',function(_,value) if math.abs((FB.db[key] or 1)-value)>.001 then FB.db[key]=value; FB:ApplyUISettings() end end)
+  sl:SetScript('OnValueChanged',function(_,value)
+   if u.refreshingSliders then return end
+   value=math.max(lo,math.min(hi,math.floor(value*100+.5)/100))
+   FB.db[key]=value; v:SetText(math.floor(value*100+.5)..'%')
+   if key=='scale' then u.scaleAnimating=true else for _,bg in ipairs(u.backdrops) do bg:SetAlpha(value) end end
+  end)
   return v,sl
  end
  u.scale,u.scaleSlider=adjust(119,'scale','Scale',.6,1.4); u.opacity,u.opacitySlider=adjust(157,'uiOpacity','Backdrop opacity',.3,1)
@@ -93,16 +124,38 @@ function FB:CreateUI()
  local e=CreateFrame('EditBox',nil,p,'InputBoxTemplate'); u.tag=e; e:SetSize(133,24); e:SetPoint('TOPLEFT',14,-626); e:SetAutoFocus(false); e:SetText('Pecirous#1475'); e:SetScript('OnEscapePressed',function(s) s:ClearFocus() end); e:SetScript('OnTextChanged',function(s,user) if user then s:SetText('Pecirous#1475'); s:HighlightText() end end)
  button(p,155,626,123,'Copy BattleTag',function() e:SetFocus(); e:HighlightText(); FB:Print('Press Ctrl+C to copy the BattleTag.') end); local b=button(p,10,658,268,'Whisper Developer',whisperDeveloper); b.bg:SetColorTexture(.35,.11,.08,1); text(p,10,691,'ForeverBuffRadar v'..self.version..' Beta',gray,11,268); text(p,10,714,'Notification presets (click to apply)',gold,12); for i,name in ipairs({'Full','Casual','Farming','Silent','Minimal'}) do local preset=name; button(p,10+((i-1)%3)*90,734+math.floor((i-1)/3)*25,86,name,function() FB:ApplyNotificationPreset(preset); FB:UpdateUI() end) end
  button(p,10,786,268,'Run Setup Wizard',function() FB:OpenSetupWizard() end)
- self:RestoreUIPosition(); self:ApplyUISettings()
+ self:RestoreUIPosition(); self:CreateRadarLauncher(); self:ApplyUISettings()
 end
 function FB:UpdateUI()
  local u=self.UI; if not u.frame then return end
  local peers=self:GetCommunityDisplayPeers(); local realCount=#self:GetCommunityPeers(); local connected=self:CanUseNetwork(); local incoming
  for key,r in pairs(u.rows) do local state=self:GetLiveState(key); local timer=self:GetDisplayTimer(key); local personal=self:GetPersonalRemaining(key); local c=gray; if state=='incoming' or state=='release' then c=red; incoming=self:GetBuffConfig(key).shortName or self:GetBuffName(key) elseif state=='confirmed' or state=='observed' then c=green elseif state=='reported' then c=gold end; u.icons[key].edge:SetColorTexture(c[1],c[2],c[3],1); r.state:SetText(self:GetLiveStateLabel(key)); r.state:SetTextColor(unpack(c)); r.drop:SetText(timer and timer.lastDrop and ((timer.reported and 'Reported: ' or 'Last drop: ')..self:FormatTime(math.max(0,self:GetCurrentTime()-timer.lastDrop))..' ago') or 'No drop recorded'); r.bar:SetValue(personal and math.min(1,math.max(0,personal/(self:GetBuffDuration(key) or 1))) or 0); r.personal:SetText(personal and personal>0 and self:FormatTime(personal) or self:HasPersonalBuff(key) and 'Active' or 'Inactive') end
- u.status:SetText(incoming and incoming..' incoming!' or connected and ('Network active | '..realCount..' seen') or 'Network offline'); u.status:SetTextColor(unpack(incoming and red or connected and green or gray)); u.lock.label:SetText(self.db.locked and 'Unlock' or 'Lock'); local stats=self:GetCommunitySummary(); u.peerStatus:SetText(realCount..' other users recently seen'); u.coverage:SetText(stats.zones..' shared zones | '..stats.hidden..' private'); u.activity:SetText('Last presence received: '..stats.last); u.versions:SetText(stats.newer..' newer | '..stats.older..' older versions seen'); u.presence.label:SetText(self.db.communityVisible and 'Hide presence' or 'Share presence'); u.zone.label:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone'); local pages=math.max(1,math.ceil(#peers/4)); u.page=math.min(u.page,pages); u.pageText:SetText(u.page..' / '..pages); local y=132+math.min(4,math.max(0,#peers-(u.page-1)*4))*38; u.empty:SetShown(#peers==0); u.prev:SetShown(pages>1); u.next:SetShown(pages>1); u.pageText:SetShown(pages>1); for _,v in ipairs({u.prev,u.next,u.pageText}) do local _,_,_,x=v:GetPoint(); v:ClearAllPoints(); v:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',x,-y) end; if self.db.radarExpanded and u.tab=='Community' then u.frame:SetHeight(254+math.min(4,#peers)*38) end
+ u.launcherIncoming=incoming; u.status:SetText(incoming and incoming..' incoming!' or connected and ('Network active | '..realCount..' seen') or 'Network offline'); u.status:SetTextColor(unpack(incoming and red or connected and green or gray)); u.lock.label:SetText(self.db.locked and 'Unlock' or 'Lock'); local stats=self:GetCommunitySummary(); u.peerStatus:SetText(realCount..' other users recently seen'); u.coverage:SetText(stats.zones..' shared zones | '..stats.hidden..' private'); u.activity:SetText('Last presence received: '..stats.last); u.versions:SetText(stats.newer..' newer | '..stats.older..' older versions seen'); u.presence.label:SetText(self.db.communityVisible and 'Hide presence' or 'Share presence'); u.zone.label:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone'); local pages=math.max(1,math.ceil(#peers/4)); u.page=math.min(u.page,pages); u.pageText:SetText(u.page..' / '..pages); local y=132+math.min(4,math.max(0,#peers-(u.page-1)*4))*38; u.empty:SetShown(#peers==0); u.prev:SetShown(pages>1); u.next:SetShown(pages>1); u.pageText:SetShown(pages>1); for _,v in ipairs({u.prev,u.next,u.pageText}) do local _,_,_,x=v:GetPoint(); v:ClearAllPoints(); v:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',x,-y) end; if self.db.radarExpanded and u.tab=='Community' then u.frame:SetHeight(254+math.min(4,#peers)*38) end
  u.diagnostics:ClearAllPoints(); u.diagnostics:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',10,-(y+30))
  for i,r in ipairs(u.peerRows) do local a=peers[(u.page-1)*4+i]; r.peer=a; r.name:SetText(a and (a.name..' v'..a.version) or ''); r.zone:SetText(a and a.zone or ''); r.whisper:SetShown(a~=nil and not a.test); r.invite:SetShown(a~=nil and not a.test) end
- for _,refresh in ipairs(u.checks) do refresh() end; u.scaleSlider:SetValue(self.db.scale or 1); u.opacitySlider:SetValue(self.db.uiOpacity or .85); u.scale:SetText(math.floor((self.db.scale or 1)*100+.5)..'%'); u.opacity:SetText(math.floor((self.db.uiOpacity or .85)*100+.5)..'%')
+ for _,refresh in ipairs(u.checks) do refresh() end; u.refreshingSliders=true; u.scaleSlider:SetValue(self.db.scale or 1); u.opacitySlider:SetValue(self.db.uiOpacity or .85); u.refreshingSliders=false; u.scale:SetText(math.floor((self.db.scale or 1)*100+.5)..'%'); u.opacity:SetText(math.floor((self.db.uiOpacity or .85)*100+.5)..'%')
 end
-SLASH_FOREVERBUFFSUI1='/fbui'; SlashCmdList.FOREVERBUFFSUI=function(msg) if not FB.initialized then return end; if msg=='reset' then FB:ResetUI() elseif msg=='full' then FB:SelectRadarTab('Buffs') elseif msg=='compact' then FB:SetCompactMode(true) elseif msg=='lock' or msg=='unlock' then FB.db.locked=msg=='lock'; FB:ApplyUISettings() elseif msg=='show' or msg=='hide' then FB.db.uiHidden=msg=='hide'; FB:ApplyUISettings() else FB:ToggleUI() end end
-local event=CreateFrame('Frame'); event:RegisterEvent('PLAYER_LOGIN'); event:SetScript('OnEvent',function() if FB.initialized then FB:CreateUI() end end); event:SetScript('OnUpdate',function(_,dt) if not FB.initialized then return end; FB.UI.elapsed=FB.UI.elapsed+dt; if FB.UI.elapsed>=1 then FB.UI.elapsed=0; FB:UpdateUI() end end)
+SLASH_FOREVERBUFFSUI1='/fbui'; SlashCmdList.FOREVERBUFFSUI=function(msg) if not FB.initialized then return end; if msg=='icon' then FB:ResetRadarLauncher() elseif msg=='reset' then FB:ResetUI(); FB:ResetRadarLauncher() elseif msg=='full' then FB:SelectRadarTab('Buffs') elseif msg=='compact' then FB:SetCompactMode(true) elseif msg=='lock' or msg=='unlock' then FB.db.locked=msg=='lock'; FB:ApplyUISettings() elseif msg=='show' or msg=='hide' then FB.UI.visibilityAnimating=false; FB.db.uiHidden=msg=='hide'; FB:ApplyUISettings() else FB:ToggleUI() end end
+local event=CreateFrame('Frame'); event:RegisterEvent('PLAYER_LOGIN'); event:SetScript('OnEvent',function() if FB.initialized then FB:CreateUI() end end); event:SetScript('OnUpdate',function(_,dt) if not FB.initialized then return end; local u=FB.UI; if u.frame and not u.launcher then FB:CreateRadarLauncher() end; if u.visibilityAnimating and u.frame then
+ local target=FB.db.uiHidden and 0 or 1; local alpha=u.frame:GetAlpha(); local nextAlpha=target+(alpha-target)*math.exp(-dt*22)
+ if math.abs(nextAlpha-target)<.01 then nextAlpha=target; u.visibilityAnimating=false; if target==0 then u.frame:Hide(); nextAlpha=1 end end
+ u.frame:SetAlpha(nextAlpha)
+ end
+ if u.launcherGlow then
+ local now=GetTime(); u.launcherScan=(u.launcherScan or 0)+dt
+ if u.launcherScan>=.5 then
+ u.launcherScan=0; local current={}
+ for _,key in ipairs(FB:GetAvailableBuffs()) do local active=FB:HasPersonalBuff(key); current[key]=active and true or false; if u.launcherPersonal and active and not u.launcherPersonal[key] then u.launcherConfirmedUntil=now+5 end end
+ u.launcherPersonal=current
+ end
+ local r,g,b,a=1,.72,.20,.12
+ if u.launcherIncoming then a=.45+.25*math.sin(now*6) elseif (u.launcherConfirmedUntil or 0)>now then r,g,b,a=.25,1,.48,.65 end
+ if u.launcherHover then a=math.min(1,a+.2) end
+ u.launcherGlow:SetVertexColor(r,g,b,1); u.launcherGlow:SetAlpha(a)
+ if u.launcherSweep and u.launcherSweep.SetRotation then u.launcherSweep:SetRotation(now%6*math.pi/3) end
+ end
+ if u.scaleAnimating and u.frame then
+ local f=u.frame; local target=FB.db.scale or 1; local current=f:GetScale(); local nextScale=target+(current-target)*math.exp(-dt*24); if math.abs(nextScale-target)<.0005 then nextScale=target; u.scaleAnimating=false end
+ local point,relative,relativePoint,x,y=f:GetPoint(); f:SetScale(nextScale); if point then f:ClearAllPoints(); f:SetPoint(point,relative,relativePoint,x*current/nextScale,y*current/nextScale) end
+ if not u.scaleAnimating then FB:SaveUIPosition() end
+ end; FB.UI.elapsed=FB.UI.elapsed+dt; if FB.UI.elapsed>=1 then FB.UI.elapsed=0; FB:UpdateUI() end end)
