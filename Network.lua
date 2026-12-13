@@ -222,9 +222,23 @@ function FB:GetNetworkPriority(message)
     return 1
 end
 
-function FB:TransmitNetworkMessage(message)
+function FB:TraceBuffNetwork(stage, detail)
+    local n = self.Network
+    n.buffTrace = n.buffTrace or {}
+    n.buffTrace[stage] = (n.buffTrace[stage] or 0) + 1
+    n.lastBuffTrace = stage .. ": " .. tostring(detail or "")
+    self:NetworkDebug(n.lastBuffTrace)
+end
+
+function FB:TransmitNetworkMessage(message, dryRun)
+    local isBuff = message:match("^AURA|") or message:match("^TIMER|") or message:match("^INCOMING|")
+    local function fail(reason)
+        if isBuff and not dryRun then self:TraceBuffNetwork("deferred", reason) end
+        return false, reason
+    end
+    if not dryRun then self:UpdateNetworkStatus() end
     if not self:CanUseNetwork() then
-        return false
+        return fail("network unavailable")
     end
 
     local now =
@@ -233,23 +247,25 @@ function FB:TransmitNetworkMessage(message)
     if now - self.Network.lastSent
         < self.Network.sendInterval then
 
-        return false
+        return fail("rate limited")
     end
 
     local kind, stamp = message:match("^(%u+)|%d+|[^|]+|(%d+)|")
     if kind == "TIMER" or kind == "INCOMING" or kind == "AURA" then
-        local age = now - tonumber(stamp)
+        local age = stamp and now - tonumber(stamp) or math.huge
         if self.db.broadcastEnabled == false or age < -10
             or age > (kind == "INCOMING" and 90 or 120) then
-            return false
+            return fail("disabled or stale timestamp")
         end
     end
     local encoded =
         self:EncodeNetworkMessage(message)
 
     if not encoded then
-        return false
+        return fail("encoding failed")
     end
+
+    if dryRun then return true, encoded end
 
     local send =
         SendChatMessage
@@ -259,6 +275,7 @@ function FB:TransmitNetworkMessage(message)
         )
 
     if not send then
+        if isBuff then self:TraceBuffNetwork("deferred", "chat API unavailable") end
         self.Network.lastError =
             "Chat transmission API unavailable."
 
@@ -274,6 +291,7 @@ function FB:TransmitNetworkMessage(message)
     )
 
     if not success or result == false then
+        if isBuff then self:TraceBuffNetwork("deferred", "chat API rejected submission") end
         self.Network.lastError =
             tostring(result)
 
@@ -284,6 +302,7 @@ function FB:TransmitNetworkMessage(message)
         return false
     end
 
+    if isBuff then self:TraceBuffNetwork("submitted", message) end
     self.Network.lastSent = now
 
     self.Network.sent =
@@ -362,6 +381,7 @@ function FB:ProcessNetworkQueue()
             self.Network.queue[index]
 
         if now >= entry.expires then
+            self:TraceBuffNetwork("expired", entry.message)
             table.remove(
                 self.Network.queue,
                 index
@@ -540,36 +560,49 @@ end
 
 -- Fresh personal observations are not verified world drops.
 function FB:BroadcastPersonalAura(buffKey, timestamp)
-    if not self:CanQueueBroadcast() or self.db.broadcastEnabled == false
-        or not self:IsBuffAvailable(buffKey) then return false end
+    self:TraceBuffNetwork("observed", buffKey)
+    if not self:CanQueueBroadcast() or not self:IsBuffAvailable(buffKey) then
+        self:TraceBuffNetwork("blocked", "broadcast settings or buff unavailable")
+        return false
+    end
     local message = table.concat({"AURA", tostring(self.Network.version), buffKey,
         tostring(math.floor(timestamp)), self.faction}, "|")
-    local accepted = self:TransmitNetworkMessage(message) or self:QueueNetworkMessage(message)
+    local accepted = self:TransmitNetworkMessage(message)
+    if not accepted then
+        accepted = self:QueueNetworkMessage(message)
+        self:TraceBuffNetwork(accepted and "queued" or "blocked", message)
+    end
     self:NetworkDebug("Aura " .. buffKey .. (accepted and " accepted for transmission" or " not queued"))
     return accepted
 end
 
-function FB:HandlePersonalAuraReport(message, sender)
+function FB:HandlePersonalAuraReport(message, sender, dryRun)
     local version, key, stamp, faction = message:match("^AURA|(%d+)|([%w_]+)|(%d+)|(%a+)$")
     local now = self:GetCurrentTime()
     stamp = tonumber(stamp)
     if tonumber(version) ~= self.Network.version or faction ~= self.faction
         or not stamp or stamp > now + 10 or now - stamp > 120
         or not self:GetBuffConfig(key) or not self:IsBuffAvailable(key) then
-        self.Network.rejected = self.Network.rejected + 1
+        if not dryRun then
+            self.Network.rejected = self.Network.rejected + 1
+            self:TraceBuffNetwork("rejected", message)
+        end
         return false
     end
+    if dryRun then return true end
+    self:TraceBuffNetwork("received", key .. " from " .. sender)
     self.Network.auraReports = self.Network.auraReports or {}
     local recent = self.Network.auraReports[key]
-    if recent and now - recent < 60 then return true end
+    if recent and now - recent < 60 then self:TraceBuffNetwork("duplicate", key); return true end
     self.Network.auraReports[key] = now
     self.Network.received = self.Network.received + 1
     self.Network.lastReceived = now
     local timer = self:GetTimer(key)
-    if timer and timer.identityVerified and timer.lastDrop and math.abs(timer.lastDrop - stamp) <= 120 then return true end
+    if timer and timer.identityVerified and timer.lastDrop and math.abs(timer.lastDrop - stamp) <= 120 then self:TraceBuffNetwork("suppressed", "locally confirmed " .. key); return true end
     if self.db.reportedAlerts ~= false and self.SendAlert then
-        self:SendAlert(self:GetBuffName(key) .. " received by " .. sender .. " (Player report)", "reported:" .. key)
-    end
+        local shown = self:SendAlert(self:GetBuffName(key) .. " received by " .. sender .. " (Player report)", "reported:" .. key)
+        self:TraceBuffNetwork(shown and "alerted" or "suppressed", key)
+    else self:TraceBuffNetwork("suppressed", "reported alerts disabled") end
     return true
 end
 
@@ -807,6 +840,21 @@ function FB:TestNetwork()
     return false
 end
 
+function FB:TestBuffPipeline()
+    self:UpdateNetworkStatus()
+    local key
+    for _, candidate in ipairs({"onyxia", "warchief", "stormwind"}) do
+        if self:GetBuffConfig(candidate) and self:IsBuffAvailable(candidate) then key = candidate; break end
+    end
+    if not key then self:Print("Buff self-test: no supported buff key"); return false end
+    local message = table.concat({"AURA", tostring(self.Network.version), key, tostring(math.floor(self:GetCurrentTime())), self.faction}, "|")
+    local ok, encoded = self:TransmitNetworkMessage(message, true)
+    if not ok then self:Print("Buff self-test blocked: " .. tostring(encoded)); return false end
+    local passed = self:HandlePersonalAuraReport(self:DecodeNetworkMessage(encoded), "SelfTest", true)
+    self:Print("Buff self-test: " .. (passed and "PASS" or "FAIL") .. " (local validation only; no message sent)")
+    return passed
+end
+
 function FB:ShowNetworkStatus()
     self:UpdateNetworkStatus()
 
@@ -876,6 +924,10 @@ function FB:ShowNetworkStatus()
         .. self.Network.rejected
     )
 
+    for _, stage in ipairs({"observed", "blocked", "deferred", "queued", "submitted", "expired", "received", "rejected", "duplicate", "alerted", "suppressed"}) do
+        self:Print("Buff " .. stage .. ": " .. tostring((self.Network.buffTrace or {})[stage] or 0))
+    end
+    self:Print("Last buff event: " .. tostring(self.Network.lastBuffTrace or "None"))
     if self.Network.lastError then
         self:Print(
             "Last error: "
@@ -942,6 +994,9 @@ SlashCmdList["FOREVERBUFFSNETWORK"] =
         elseif msg == "test" then
             FB:TestNetwork()
 
+        elseif msg == "bufftest" then
+            FB:TestBuffPipeline()
+
         elseif msg == "reconnect" then
             FB:LeaveNetwork()
 
@@ -979,6 +1034,7 @@ SlashCmdList["FOREVERBUFFSNETWORK"] =
             FB:Print("/fbnetwork off")
             FB:Print("/fbnetwork status")
             FB:Print("/fbnetwork test")
+            FB:Print("/fbnetwork bufftest")
             FB:Print("/fbnetwork reconnect")
             FB:Print("/fbnetwork debug")
         end

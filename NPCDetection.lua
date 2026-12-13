@@ -731,6 +731,21 @@ function FB:OnPersonalBuffObserved(
         )
     end
 
+    -- Report fresh tracked acquisitions independently of NPC verification.
+    -- Tracker already excludes initial scans and identifies the buff.
+    if (reason == "gained" or reason == "refreshed") and self:IsBuffAvailable(buffKey)
+        and aura.duration and aura.duration > 0 and aura.expires
+        and aura.expires > GetTime() and math.abs(aura.duration - (aura.expires - GetTime())) <= 30 then
+        self.NPC.personalBroadcasts = self.NPC.personalBroadcasts or {}
+        local last = self.NPC.personalBroadcasts[buffKey]
+        if not last or GetTime() - last >= 60 then
+            if self.BroadcastPersonalAura and self:BroadcastPersonalAura(buffKey, self:GetCurrentTime()) then
+                self.NPC.personalBroadcasts[buffKey] = GetTime()
+            end
+        end
+    elseif self.TraceBuffNetwork then
+        self:TraceBuffNetwork("blocked", "not a fresh acquisition: " .. tostring(buffKey) .. " / " .. tostring(reason))
+    end
     if self:ConfirmNPCBuffDrop(buffKey, aura, reason) then
         return
     end
@@ -755,7 +770,6 @@ function FB:OnPersonalBuffObserved(
     local last = self.NPC.personalAlerts[buffKey]
     if last and GetTime() - last < 30 then return end
     self.NPC.personalAlerts[buffKey] = GetTime()
-    if self.BroadcastPersonalAura then self:BroadcastPersonalAura(buffKey, now) end
     self:ClearPendingNPCDrop(buffKey)
     if self.ClearLiveAnnouncement then self:ClearLiveAnnouncement(buffKey) end
     if self.db.confirmedAlerts ~= false then
