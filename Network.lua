@@ -209,7 +209,7 @@ function FB:GetNetworkPriority(message)
         return 3
 
     elseif string.sub(message, 1, 6)
-        == "TIMER|" then
+        == "TIMER|" or string.sub(message, 1, 5) == "AURA|" then
 
         return 2
     end
@@ -232,7 +232,7 @@ function FB:TransmitNetworkMessage(message)
     end
 
     local kind, stamp = message:match("^(%u+)|%d+|[^|]+|(%d+)|")
-    if kind == "TIMER" or kind == "INCOMING" then
+    if kind == "TIMER" or kind == "INCOMING" or kind == "AURA" then
         local age = now - tonumber(stamp)
         if self.db.broadcastEnabled == false or age < 0
             or age > (kind == "INCOMING" and 90 or 120) then
@@ -303,7 +303,7 @@ function FB:QueueNetworkMessage(message)
     local now =
         self:GetCurrentTime()
 
-    local stamp = tonumber(message:match("^TIMER|%d+|[^|]+|(%d+)|"))
+    local stamp = tonumber(message:match("^%u+|%d+|[^|]+|(%d+)|"))
     local priority =
         self:GetNetworkPriority(message)
 
@@ -533,6 +533,39 @@ function FB:SaveNetworkReport(report)
     end
 end
 
+-- Fresh personal observations are not verified world drops.
+function FB:BroadcastPersonalAura(buffKey, timestamp)
+    if not self:CanUseNetwork() or self.db.broadcastEnabled == false
+        or not self:IsBuffAvailable(buffKey) then return false end
+    local message = table.concat({"AURA", tostring(self.Network.version), buffKey,
+        tostring(math.floor(timestamp)), self.faction}, "|")
+    return self:TransmitNetworkMessage(message) or self:QueueNetworkMessage(message)
+end
+
+function FB:HandlePersonalAuraReport(message, sender)
+    local version, key, stamp, faction = message:match("^AURA|(%d+)|([%w_]+)|(%d+)|(%a+)$")
+    local now = self:GetCurrentTime()
+    stamp = tonumber(stamp)
+    if tonumber(version) ~= self.Network.version or faction ~= self.faction
+        or not stamp or stamp > now + 10 or now - stamp > 120
+        or not self:GetBuffConfig(key) or not self:IsBuffAvailable(key) then
+        self.Network.rejected = self.Network.rejected + 1
+        return false
+    end
+    self.Network.auraReports = self.Network.auraReports or {}
+    local recent = self.Network.auraReports[key]
+    if recent and now - recent < 60 then return true end
+    self.Network.auraReports[key] = now
+    self.Network.received = self.Network.received + 1
+    self.Network.lastReceived = now
+    local timer = self:GetTimer(key)
+    if timer and timer.identityVerified and timer.lastDrop and math.abs(timer.lastDrop - stamp) <= 120 then return true end
+    if self.db.reportedAlerts ~= false and self.SendAlert then
+        self:SendAlert(self:GetBuffName(key) .. " received by " .. sender .. " (Player report)", "reported:" .. key)
+    end
+    return true
+end
+
 function FB:HandleNetworkMessage(
     message,
     sender,
@@ -564,6 +597,8 @@ function FB:HandleNetworkMessage(
 
     local now =
         self:GetCurrentTime()
+
+    if message:sub(1, 5) == "AURA|" then return self:HandlePersonalAuraReport(message, sender) end
 
     if self.HandleCommunityMessage and self:HandleCommunityMessage(message, sender) then return true end
 

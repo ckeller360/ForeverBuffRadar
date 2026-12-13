@@ -752,6 +752,7 @@ function FB:OnPersonalBuffObserved(
     local last = self.NPC.personalAlerts[buffKey]
     if last and GetTime() - last < 30 then return end
     self.NPC.personalAlerts[buffKey] = GetTime()
+    if self.BroadcastPersonalAura then self:BroadcastPersonalAura(buffKey, now) end
     self:ClearPendingNPCDrop(buffKey)
     if self.ClearLiveAnnouncement then self:ClearLiveAnnouncement(buffKey) end
     if self.db.confirmedAlerts ~= false then

@@ -141,6 +141,11 @@ local event=CreateFrame('Frame'); event:RegisterEvent('PLAYER_LOGIN'); event:Set
  if math.abs(nextAlpha-target)<.01 then nextAlpha=target; u.visibilityAnimating=false; if target==0 then u.frame:Hide(); nextAlpha=1 end end
  u.frame:SetAlpha(nextAlpha)
  end
+ if u.scaleAnimating and u.frame then
+ local f=u.frame; local target=FB.db.scale or 1; local current=f:GetScale(); local nextScale=target+(current-target)*math.exp(-dt*24); if math.abs(nextScale-target)<.0005 then nextScale=target; u.scaleAnimating=false end
+ local point,relative,relativePoint,x,y=f:GetPoint(); f:SetScale(nextScale); if point then f:ClearAllPoints(); f:SetPoint(point,relative,relativePoint,(x or 0)*current/nextScale,(y or 0)*current/nextScale) end
+ if not u.scaleAnimating then FB:SaveUIPosition() end
+ end
  if u.launcherGlow then
  local now=GetTime(); u.launcherScan=(u.launcherScan or 0)+dt
  if u.launcherScan>=.5 then
@@ -152,10 +157,8 @@ local event=CreateFrame('Frame'); event:RegisterEvent('PLAYER_LOGIN'); event:Set
  if u.launcherIncoming then a=.45+.25*math.sin(now*6) elseif (u.launcherConfirmedUntil or 0)>now then r,g,b,a=.25,1,.48,.65 end
  if u.launcherHover then a=math.min(1,a+.2) end
  u.launcherGlow:SetVertexColor(r,g,b,1); u.launcherGlow:SetAlpha(a)
- if u.launcherSweep and u.launcherSweep.SetRotation then u.launcherSweep:SetRotation(now%6*math.pi/3) end
+ if u.launcherSweep and u.launcherSweep.SetRotation and not u.sweepUnsupported then
+ local ok=pcall(u.launcherSweep.SetRotation,u.launcherSweep,now%6*math.pi/3); if not ok then u.sweepUnsupported=true end
  end
- if u.scaleAnimating and u.frame then
- local f=u.frame; local target=FB.db.scale or 1; local current=f:GetScale(); local nextScale=target+(current-target)*math.exp(-dt*24); if math.abs(nextScale-target)<.0005 then nextScale=target; u.scaleAnimating=false end
- local point,relative,relativePoint,x,y=f:GetPoint(); f:SetScale(nextScale); if point then f:ClearAllPoints(); f:SetPoint(point,relative,relativePoint,x*current/nextScale,y*current/nextScale) end
- if not u.scaleAnimating then FB:SaveUIPosition() end
- end; FB.UI.elapsed=FB.UI.elapsed+dt; if FB.UI.elapsed>=1 then FB.UI.elapsed=0; FB:UpdateUI() end end)
+ end
+FB.UI.elapsed=FB.UI.elapsed+dt; if FB.UI.elapsed>=1 then FB.UI.elapsed=0; FB:UpdateUI() end end)
