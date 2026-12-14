@@ -444,7 +444,7 @@ function FB:GetLiveState(buffKey)
     -- incoming announcement for display,
     -- without deleting local evidence.
 
-    if announcement then
+    if announcement and (announcement.verified or self:AllowRemoteBuffAlert("incoming")) then
         local newerDrop =
             timer
             and timer.lastDrop

@@ -82,7 +82,7 @@ function FB:UpdateCastBar()
         local a = self:GetLiveAnnouncement(key)
         local t = self:GetTimer(key)
         local name = key == 'onyxia' and 'Dragonslayer' or self:GetBuffName(key)
-        if self:BuffNotificationEnabled(key, "cast") and a then
+        if self:BuffNotificationEnabled(key, "cast") and a and (a.verified or self:AllowRemoteBuffAlert("incoming")) then
             count = count+1
             local clock=clocks[key]
             if not clock or clock.stamp ~= a.timestamp then

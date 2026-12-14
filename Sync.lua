@@ -451,6 +451,7 @@ function FB:SaveSyncReport(
     if now - timestamp <= self.Sync.liveWindow
         and not alreadyConfirmed
         and self.db.reportedAlerts ~= false
+        and self:AllowRemoteBuffAlert("confirmed")
         and self.SendAlert then
 
         self:SendAlert(

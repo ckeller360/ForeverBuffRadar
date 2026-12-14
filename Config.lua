@@ -570,3 +570,15 @@ function FB:FormatTime(seconds)
         remaining
     )
 end
+
+-- Experimental alert policy. Existing wire protocol and storage are unchanged.
+function FB:AllowRemoteBuffAlert(kind)
+    if self.db.remoteAlertsEverywhere == true then return true end
+    if kind ~= "incoming" then return false end
+    local zone = GetRealZoneText and GetRealZoneText() or ""
+    local sub = GetSubZoneText and GetSubZoneText() or ""
+    for _, name in ipairs(self:GetDistributionZones()) do
+        if zone == name or sub == name then return true end
+    end
+    return false
+end

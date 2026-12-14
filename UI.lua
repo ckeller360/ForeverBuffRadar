@@ -127,6 +127,7 @@ function FB:CreateUI()
  line(p,544); text(p,10,554,'Developer & Feedback',gold,14); text(p,10,576,'Found a bug or have a suggestion?',gray,11); line(p,595); text(p,10,605,'Developer: Pecirous',gold,12)
  local e=CreateFrame('EditBox',nil,p,'InputBoxTemplate'); u.tag=e; e:SetSize(133,24); e:SetPoint('TOPLEFT',14,-626); e:SetAutoFocus(false); e:SetText('Pecirous#1475'); e:SetScript('OnEscapePressed',function(s) s:ClearFocus() end); e:SetScript('OnTextChanged',function(s,user) if user then s:SetText('Pecirous#1475'); s:HighlightText() end end)
  button(p,155,626,123,'Copy BattleTag',function() e:SetFocus(); e:HighlightText(); FB:Print('Press Ctrl+C to copy the BattleTag.') end); local b=button(p,10,658,268,'Whisper Developer',whisperDeveloper); b.bg:SetColorTexture(.35,.11,.08,1); text(p,10,691,'ForeverBuffRadar v'..self.version..' Beta',gray,11,268); text(p,10,714,'Notification presets (click to apply)',gold,12); for i,name in ipairs({'Full','Casual','Farming','Silent','Minimal'}) do local preset=name; button(p,10+((i-1)%3)*90,734+math.floor((i-1)/3)*25,86,name,function() FB:ApplyNotificationPreset(preset); FB:UpdateUI() end) end
+ toggle(10,812,268,'Remote alerts everywhere',function() return FB.db.remoteAlertsEverywhere == true end,function(v) FB.db.remoteAlertsEverywhere=v end)
  button(p,10,786,268,'Run Setup Wizard',function() FB:OpenSetupWizard() end)
  self:RestoreUIPosition(); self:CreateRadarLauncher(); self:ApplyUISettings()
 end

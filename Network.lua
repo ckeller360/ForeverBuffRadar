@@ -599,7 +599,7 @@ function FB:HandlePersonalAuraReport(message, sender, dryRun)
     self.Network.lastReceived = now
     local timer = self:GetTimer(key)
     if timer and timer.identityVerified and timer.lastDrop and math.abs(timer.lastDrop - stamp) <= 120 then self:TraceBuffNetwork("suppressed", "locally confirmed " .. key); return true end
-    if self.db.reportedAlerts ~= false and self.SendAlert then
+    if self.db.reportedAlerts ~= false and self:AllowRemoteBuffAlert("confirmed") and self.SendAlert then
         local shown = self:SendAlert(self:GetBuffName(key) .. " received by " .. sender .. " (Player report)", "reported:" .. key)
         self:TraceBuffNetwork(shown and "alerted" or "suppressed", key)
     else self:TraceBuffNetwork("suppressed", "reported alerts disabled") end
@@ -768,6 +768,7 @@ function FB:HandleNetworkMessage(
 
     if not alreadyConfirmed
         and self.db.reportedAlerts ~= false
+        and self:AllowRemoteBuffAlert("confirmed")
         and self.SendAlert then
 
         self:SendAlert(

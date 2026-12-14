@@ -475,6 +475,7 @@ function FB:HandleIncomingBroadcast(
     })
 
     if self.db.incomingAlerts ~= false
+        and self:AllowRemoteBuffAlert("incoming")
         and self.SendAlert then
 
         self:SendAlert(

@@ -107,3 +107,6 @@ Open Community from the expanded radar or `/fbcommunity`. The directory shows re
 
 ## New in 0.1.4.6
 Developer News tab and direct authenticated-by-server-character MOTD; no untrusted relays. Developer must be online on the same network for delivery. /fbmotd set fixing Message, clear, resend, status. Cast bar test now runs an eight-second estimated countdown and three-second simulated confirmation. Live NPC timing remains unverified.
+
+### 0.1.4.7 experimental
+Remote confirmed alerts are opt-in via Remote alerts everywhere in Settings. Incoming remote alerts are limited to configured candidate distribution zones by default; sender location/layer is unknown. History charts only locally verified drops; unmatched remote reports and personal aura observations are separate counts. No saved history is deleted.
