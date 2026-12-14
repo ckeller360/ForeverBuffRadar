@@ -3,7 +3,7 @@
 ## Title: ForeverBuffRadar
 ## Notes: World buff tracking, activity history and location-aware notifications for WoW Forever.
 ## Author: Pecirous
-## Version: 0.1.4.7
+## Version: 0.1.4.8
 ## SavedVariables: ForeverBuffsDB
 
 Core.lua

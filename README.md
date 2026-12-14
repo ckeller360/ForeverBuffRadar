@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.4.7 | WoW Forever | Creator: Pecirous
+Beta 0.1.4.8 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -112,3 +112,6 @@ Developer News tab and direct authenticated-by-server-character MOTD; no untrust
 Remote confirmed alerts are opt-in via Remote alerts everywhere in Settings. Incoming remote alerts are limited to configured candidate distribution zones by default; sender location/layer is unknown. History charts only locally verified drops; unmatched remote reports and personal aura observations are separate counts. No saved history is deleted.
 
 History includes buff summary cards, hourly chart, and expandable detailed statistics. Observed activity is not a prediction.
+
+### 0.1.4.8 Beta - Distribution correction
+Reissues the 0.1.4.7 History redesign with synchronized version metadata. No gameplay changes.
