@@ -638,6 +638,7 @@ function FB:HandleNetworkMessage(
     local now =
         self:GetCurrentTime()
 
+    if message:sub(1, 5) == "MOTD|" then return self:HandleMOTD(message, sender) end
     if message:sub(1, 5) == "AURA|" then return self:HandlePersonalAuraReport(message, sender) end
 
     if self.HandleCommunityMessage and self:HandleCommunityMessage(message, sender) then return true end
@@ -1137,6 +1138,7 @@ frame:SetScript(
         end
 
         FB:ProcessNetworkQueue()
+        if FB.MOTDTick then FB:MOTDTick() end
         FB:CleanupNetworkReports()
         if FB.CommunityTick then FB:CommunityTick() end
         if FB.RefreshCommunityPanel then FB:RefreshCommunityPanel() end

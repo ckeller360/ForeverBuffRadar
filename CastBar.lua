@@ -68,6 +68,16 @@ function FB:UpdateCastBar()
     end
     local now = self:GetCurrentTime()
     local count = 0
+    if previewUntil > GetTime() then
+        count=1
+        local left=previewUntil-GetTime()
+        if left>3 then
+            paint(1,"Dragonslayer",(left-3)/8,string.format("~%.1fs",left-3),"TEST ONLY | estimated countdown",false)
+        else
+            paint(1,"Dragonslayer",1,"Buff Received!","TEST ONLY | simulated confirmation",true)
+            rows[1]:SetAlpha(math.min(1,left))
+        end
+    else
     for _, key in ipairs(self:GetAvailableBuffs()) do
         local a = self:GetLiveAnnouncement(key)
         local t = self:GetTimer(key)
@@ -99,10 +109,6 @@ function FB:UpdateCastBar()
             rows[count]:SetAlpha(math.min(1,math.max(0,5-(GetTime()-c.start))))
         end
     end
-    if count == 0 and previewUntil > GetTime() then
-        count=1
-        local left=previewUntil-GetTime()
-        paint(1,'Dragonslayer',left/8,string.format('~%.1fs',left),'TEST ONLY | no network message',false)
     end
     if not frame then return end
     for i=count+1,#rows do rows[i]:Hide() end
@@ -133,7 +139,7 @@ SlashCmdList.FOREVERBUFFSCAST=function(msg)
     local cmd,arg=string.match(string.lower(msg or ''),'^%s*(%S*)%s*(.-)%s*$')
     if cmd=='test' then
         if not FB.db.enabled or not FB.db.castBarEnabled then FB:Print('Enable the addon and cast bar first.'); return end
-        previewUntil=GetTime()+8
+        previewUntil=GetTime()+11
     elseif cmd=='on' or cmd=='off' then FB.db.castBarEnabled=cmd=='on'
     elseif cmd=='lock' or cmd=='unlock' then FB.db.castBarLocked=cmd=='lock'; layout()
     elseif cmd=='scale' and tonumber(arg) then FB.db.castBarScale=clamp(arg,0.5,1.5,1); layout()

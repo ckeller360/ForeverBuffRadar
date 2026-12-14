@@ -78,7 +78,11 @@ function FB:CreateUI()
  local emblem=h:CreateTexture(nil,'ARTWORK'); emblem:SetPoint('TOPLEFT',8,-8); emblem:SetSize(28,28); emblem:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\Radar'); if tint then emblem:SetTexture('Interface\\Timer\\'..faction..'-Logo'); emblem:SetVertexColor(1,1,1,1) else emblem:SetVertexColor(unpack(gold)) end; text(h,43,4,'Buff Radar',gold,17); u.status=text(h,43,25,'Listening',green,10,145); u.arrow=button(h,257,10,26,'v',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
  u.icons={}; for i,key in ipairs(self:GetAvailableBuffs()) do u.icons[key]=icon(h,194+(i-1)*30,9,key,26) end
  local body=CreateFrame('Frame',nil,f); u.body=body; body:SetPoint('TOPLEFT',1,-47); body:SetPoint('BOTTOMRIGHT',-1,1); table.insert(u.backdrops,rect(body,.045,.055,.075,1)); u.panels={}; u.tabs={}; u.tab='Buffs'
- for i,k in ipairs({'Buffs','Community','Settings'}) do local tab=k; u.tabs[k]=button(body,8+(i-1)*92,6,88,k,function() FB:SelectRadarTab(tab) end); local t=u.tabs[k]:CreateTexture(nil,'ARTWORK'); t:SetPoint('BOTTOMLEFT',4,0); t:SetPoint('BOTTOMRIGHT',-4,0); t:SetHeight(2); t:SetColorTexture(unpack(gold)); u.tabs[k].underline=t; local p=CreateFrame('Frame',nil,body); p:SetPoint('TOPLEFT',0,-35); p:SetPoint('BOTTOMRIGHT',0,0); u.panels[k]=p end
+ for i,k in ipairs({'Buffs','Community','Settings','News'}) do local tab=k; u.tabs[k]=button(body,8+(i-1)*69,6,66,k,function() FB:SelectRadarTab(tab) end); local t=u.tabs[k]:CreateTexture(nil,'ARTWORK'); t:SetPoint('BOTTOMLEFT',4,0); t:SetPoint('BOTTOMRIGHT',-4,0); t:SetHeight(2); t:SetColorTexture(unpack(gold)); u.tabs[k].underline=t; local p=CreateFrame('Frame',nil,body); p:SetPoint('TOPLEFT',0,-35); p:SetPoint('BOTTOMRIGHT',0,0); u.panels[k]=p end
+ local news=u.panels.News
+ text(news,10,10,"Developer Announcements",gold,14)
+ u.motdText=text(news,10,38,"",gray,12,268); u.motdText:SetWordWrap(true)
+ FB:RefreshMOTD()
  local p=u.panels.Buffs
  for i,key in ipairs(self:GetAvailableBuffs()) do
   local y=8+(i-1)*105; local r={}; u.rows[key]=r

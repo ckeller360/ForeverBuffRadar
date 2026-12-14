@@ -3,7 +3,7 @@
 ## Title: ForeverBuffRadar
 ## Notes: Live world buff tracking and faction-wide notifications for WoW Forever.
 ## Author: Pecirous
-## Version: 0.1.4.5
+## Version: 0.1.4.6
 ## SavedVariables: ForeverBuffsDB
 
 Core.lua
@@ -22,9 +22,11 @@ ActivityInsights.lua
 Calibration.lua
 Broadcast.lua
 CommunitySetup.lua
+MOTD.lua
 UI.lua
 Minimap.lua
 Settings.lua
 CastBar.lua
 Compatibility.lua
 SetupWizard.lua
+

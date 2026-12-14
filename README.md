@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.4.5 | WoW Forever | Creator: Pecirous
+Beta 0.1.4.6 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -104,3 +104,6 @@ Open Community from the expanded radar or `/fbcommunity`. The directory shows re
 - Unified Buffs, Community and Settings tabs; no separate settings or community window.
 - Developer feedback: Pecirous#1475. Copy BattleTag selects text for Ctrl+C; Whisper Developer attempts a Battle.net friend conversation and falls back to manual contact.
 - Existing scale and opacity preferences are retained; /fbui reset restores new defaults.
+
+## New in 0.1.4.6
+Developer News tab and direct authenticated-by-server-character MOTD; no untrusted relays. Developer must be online on the same network for delivery. /fbmotd set fixing Message, clear, resend, status. Cast bar test now runs an eight-second estimated countdown and three-second simulated confirmation. Live NPC timing remains unverified.
