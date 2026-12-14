@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.4.6 | WoW Forever | Creator: Pecirous
+Beta 0.1.4.7 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -108,5 +108,7 @@ Open Community from the expanded radar or `/fbcommunity`. The directory shows re
 ## New in 0.1.4.6
 Developer News tab and direct authenticated-by-server-character MOTD; no untrusted relays. Developer must be online on the same network for delivery. /fbmotd set fixing Message, clear, resend, status. Cast bar test now runs an eight-second estimated countdown and three-second simulated confirmation. Live NPC timing remains unverified.
 
-### 0.1.4.7 experimental
+### 0.1.4.7 Beta - World Buff Intelligence Update
 Remote confirmed alerts are opt-in via Remote alerts everywhere in Settings. Incoming remote alerts are limited to configured candidate distribution zones by default; sender location/layer is unknown. History charts only locally verified drops; unmatched remote reports and personal aura observations are separate counts. No saved history is deleted.
+
+History includes buff summary cards, hourly chart, and expandable detailed statistics. Observed activity is not a prediction.

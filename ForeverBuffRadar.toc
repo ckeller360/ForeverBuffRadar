@@ -1,7 +1,7 @@
 
 ## Interface: 16001
 ## Title: ForeverBuffRadar
-## Notes: Live world buff tracking and faction-wide notifications for WoW Forever.
+## Notes: World buff tracking, activity history and location-aware notifications for WoW Forever.
 ## Author: Pecirous
 ## Version: 0.1.4.7
 ## SavedVariables: ForeverBuffsDB
