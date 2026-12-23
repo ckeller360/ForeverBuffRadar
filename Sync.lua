@@ -428,6 +428,7 @@ function FB:SaveSyncReport(
     }
 
     table.insert(storage, report)
+    if self.RememberCommunityHistory then self:RememberCommunityHistory(buffKey, timestamp, sender) end
 
     while #storage > self.Sync.maxHistory do
         table.remove(storage, 1)

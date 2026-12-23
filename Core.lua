@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.4.8"
+FB.version = "0.1.5.2"
 FB.initialized = false
 
 FB.defaults = {
@@ -55,6 +55,7 @@ FB.defaults = {
     syncEnabled = true,
     broadcastEnabled = true,
     networkEnabled = true,
+    historySharing = true,
     communityVisible = false,
     communityShareZone = false,
     realmMode = "auto",
@@ -70,6 +71,7 @@ FB.defaults = {
     -- Observation history
     personalHistory = {},
     dropHistory = {},
+    communityHistory = {},
     announcementHistory = {},
     npcHistory = {},
     broadcastHistory = {},

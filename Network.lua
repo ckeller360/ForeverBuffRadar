@@ -639,8 +639,10 @@ function FB:HandleNetworkMessage(
         self:GetCurrentTime()
 
     if message:sub(1, 5) == "MOTD|" then return self:HandleMOTD(message, sender) end
+    if message == "MOTDREQ|1" then return self:HandleMOTDRequest(message, sender) end
     if message:sub(1, 5) == "AURA|" then return self:HandlePersonalAuraReport(message, sender) end
 
+    if self.HandleCommunityHistoryMessage and self:HandleCommunityHistoryMessage(message, sender) then return true end
     if self.HandleCommunityMessage and self:HandleCommunityMessage(message, sender) then return true end
 
     local testVersion,
@@ -742,6 +744,7 @@ function FB:HandleNetworkMessage(
     }
 
     self:SaveNetworkReport(report)
+    if self.RememberCommunityHistory then self:RememberCommunityHistory(buffKey, timestamp, sender) end
 
     if self.OnNetworkReport then
         self:OnNetworkReport(
@@ -1142,6 +1145,7 @@ frame:SetScript(
         if FB.MOTDTick then FB:MOTDTick() end
         FB:CleanupNetworkReports()
         if FB.CommunityTick then FB:CommunityTick() end
+        if FB.CommunityHistoryTick then FB:CommunityHistoryTick() end
         if FB.RefreshCommunityPanel then FB:RefreshCommunityPanel() end
     end
 )

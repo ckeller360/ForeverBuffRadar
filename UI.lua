@@ -25,7 +25,7 @@ function FB:InitializeUISettings() end
 function FB:SelectRadarTab(tab) self.UI.visibilityAnimating=false; self.UI.tab=tab; self.db.radarExpanded=true; self.db.uiHidden=false; self:ApplyUISettings() end
 function FB:ApplyUISettings()
  local u=self.UI; if not u.frame then return end
- local expanded=self.db.radarExpanded; if not u.scaleAnimating then u.frame:SetScale(self.db.scale or 1) end; if not u.visibilityAnimating then u.frame:SetAlpha(1) end; for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; if not u.visibilityAnimating then u.frame:SetShown(not self.db.uiHidden) end; u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 895 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or 334) or 46)
+ local expanded=self.db.radarExpanded; if not u.scaleAnimating then u.frame:SetScale(self.db.scale or 1) end; if not u.visibilityAnimating then u.frame:SetAlpha(1) end; for _,bg in ipairs(u.backdrops) do bg:SetAlpha(self.db.uiOpacity or .85) end; if not u.visibilityAnimating then u.frame:SetShown(not self.db.uiHidden) end; u.body:SetShown(expanded); u.arrow.label:SetText(expanded and '^' or 'v'); u.frame:SetHeight(expanded and (u.tab=='Settings' and 895 or u.tab=='Community' and (254+math.min(4,#self:GetCommunityDisplayPeers())*38) or u.tab=='News' and (self:IsMOTDDeveloper() and 550 or 334) or 334) or 46)
  for k,p in pairs(u.panels) do p:SetShown(k==u.tab); u.tabs[k].bg:SetColorTexture(.08,.10,.13,1); u.tabs[k].underline:SetShown(k==u.tab) end
  self:UpdateUI()
 end
@@ -81,7 +81,30 @@ function FB:CreateUI()
  for i,k in ipairs({'Buffs','Community','Settings','News'}) do local tab=k; u.tabs[k]=button(body,8+(i-1)*69,6,66,k,function() FB:SelectRadarTab(tab) end); local t=u.tabs[k]:CreateTexture(nil,'ARTWORK'); t:SetPoint('BOTTOMLEFT',4,0); t:SetPoint('BOTTOMRIGHT',-4,0); t:SetHeight(2); t:SetColorTexture(unpack(gold)); u.tabs[k].underline=t; local p=CreateFrame('Frame',nil,body); p:SetPoint('TOPLEFT',0,-35); p:SetPoint('BOTTOMRIGHT',0,0); u.panels[k]=p end
  local news=u.panels.News
  text(news,10,10,"Developer Announcements",gold,14)
- u.motdText=text(news,10,38,"",gray,12,268); u.motdText:SetWordWrap(true)
+ u.motdHeading=text(news,10,36,"NEWS",green,12,268)
+ u.motdMeta=text(news,10,55,"",gray,10,268)
+ u.motdText=text(news,10,78,"",gray,12,268); u.motdText:SetWordWrap(true)
+ u.motdNetwork=text(news,10,191,"",gray,10,268)
+ button(news,10,213,130,'Check for news',function() FB:RequestMOTD() end)
+ button(news,148,213,130,'News status',function() FB:ShowMOTDStatus() end)
+ local editor=CreateFrame('Frame',nil,news); u.motdEditor=editor
+ editor:SetPoint('TOPLEFT',0,-245); editor:SetSize(288,208)
+ line(editor,0); text(editor,10,9,'Developer publisher',gold,14)
+ local choices={'notice','investigating','fixing','update','resolved'}; local index=1
+ local statusButton
+ statusButton=button(editor,10,33,268,'Status: NOTICE',function()
+  index=index%#choices+1; statusButton.label:SetText('Status: '..choices[index]:upper())
+ end)
+ local input=CreateFrame('EditBox',nil,editor); input:SetPoint('TOPLEFT',10,-65); input:SetSize(268,64)
+ rect(input,.10,.12,.16,1); input:SetFont(STANDARD_TEXT_FONT,12,''); input:SetTextColor(.95,.96,.98); input:SetAutoFocus(false); input:SetMultiLine(true); input:SetMaxLetters(170)
+ if input.SetTextInsets then input:SetTextInsets(5,5,4,4) end
+ input:SetScript('OnEscapePressed',function(box) box:ClearFocus() end)
+ local count=text(editor,10,134,'0 / 170 bytes',gray,10,268)
+ input:SetScript('OnTextChanged',function(box) count:SetText(#(box:GetText() or '')..' / 170 bytes (single line)') end)
+ button(editor,10,153,130,'Publish news',function() if FB:PublishMOTD(choices[index],input:GetText() or '') then input:ClearFocus() end end)
+ button(editor,148,153,130,'Resend',function() FB:ResendMOTD() end)
+ button(editor,10,180,268,'Clear announcement',function() FB:PublishMOTD('clear','') end)
+ editor:SetShown(FB:IsMOTDDeveloper())
  FB:RefreshMOTD()
  local p=u.panels.Buffs
  for i,key in ipairs(self:GetAvailableBuffs()) do
@@ -91,7 +114,7 @@ function FB:CreateUI()
   r.personal=text(card,53,25,'',{.96,.97,.98},20,210); r.state=text(card,8,77,'',gray,11,255); r.drop=text(card,8,61,'',gray,11,255)
   local bar=CreateFrame('StatusBar',nil,card); bar:SetPoint('TOPLEFT',53,-49); bar:SetSize(210,6); bar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar'); bar:SetStatusBarColor(.30,.72,.48); bar:SetMinMaxValues(0,1); rect(bar,.16,.20,.24,1); r.bar=bar
  end
- button(p,10,222,88,'Sync Now',function() FB:RequestSync(false); FB:RequestCommunityPresence(); if FB.RequestCommunityConfig then FB:RequestCommunityConfig() end end); button(p,104,222,84,'History',function() FB:ToggleActivityInsights() end); u.lock=button(p,194,222,84,'Lock',function() FB.db.locked=not FB.db.locked; FB:UpdateUI() end)
+ button(p,10,222,88,'Sync Now',function() FB:RequestSync(false); FB:RequestCommunityPresence(); if FB.RequestCommunityHistory then FB:RequestCommunityHistory(false) end; if FB.RequestCommunityConfig then FB:RequestCommunityConfig() end end); button(p,104,222,84,'History',function() FB:ToggleActivityInsights() end); u.lock=button(p,194,222,84,'Lock',function() FB.db.locked=not FB.db.locked; FB:UpdateUI() end)
  p=u.panels.Community; u.peerStatus=text(p,10,8,'',green,12,270); u.coverage=text(p,10,25,'',gold,12,270); u.activity=text(p,10,42,'',gray,11,270); u.versions=text(p,10,59,'',gray,11,270); u.presence=button(p,10,85,130,'Share presence',function() FB.db.communityVisible=not FB.db.communityVisible; FB:RefreshPresence(); FB:UpdateUI() end); u.zone=button(p,148,85,130,'Share zone',function() FB.db.communityShareZone=not FB.db.communityShareZone; FB:UpdateUI() end); u.peerRows={}; u.page=1
  for i=1,4 do local y=132+(i-1)*38; local r={}; u.peerRows[i]=r; r.name=text(p,10,y,'',gold,11,145); r.zone=text(p,10,y+13,'',gray,10,145); r.whisper=button(p,157,y-3,63,'Whisper',function() if r.peer and ChatFrame_OpenChat then ChatFrame_OpenChat('/w '..r.peer.name..' ') end end); r.invite=button(p,225,y-3,53,'Invite',function() if r.peer then local fn=(C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit; if fn then fn(r.peer.name) end end end) end
  u.prev=button(p,10,185,75,'Previous',function() u.page=math.max(1,u.page-1); FB:UpdateUI() end); u.pageText=text(p,115,191,'',gray,11); u.next=button(p,203,185,75,'Next',function() u.page=u.page+1; FB:UpdateUI() end)
@@ -133,6 +156,7 @@ function FB:CreateUI()
 end
 function FB:UpdateUI()
  local u=self.UI; if not u.frame then return end
+ if u.tab=='News' then self:RefreshMOTD() end
  local peers=self:GetCommunityDisplayPeers(); local realCount=#self:GetCommunityPeers(); local connected=self:CanUseNetwork(); local incoming
  for key,r in pairs(u.rows) do local state=self:GetLiveState(key); local timer=self:GetDisplayTimer(key); local personal=self:GetPersonalRemaining(key); local c=gray; if state=='incoming' or state=='release' then c=red; incoming=self:GetBuffConfig(key).shortName or self:GetBuffName(key) elseif state=='confirmed' or state=='observed' then c=green elseif state=='reported' then c=gold end; u.icons[key].edge:SetColorTexture(c[1],c[2],c[3],1); r.state:SetText(self:GetLiveStateLabel(key)); r.state:SetTextColor(unpack(c)); r.drop:SetText(timer and timer.lastDrop and ((timer.reported and 'Reported: ' or 'Last drop: ')..self:FormatTime(math.max(0,self:GetCurrentTime()-timer.lastDrop))..' ago') or 'No drop recorded'); r.bar:SetValue(personal and math.min(1,math.max(0,personal/(self:GetBuffDuration(key) or 1))) or 0); r.personal:SetText(personal and personal>0 and self:FormatTime(personal) or self:HasPersonalBuff(key) and 'Active' or 'Inactive') end
  u.launcherIncoming=incoming; u.status:SetText(incoming and incoming..' incoming!' or connected and ('Network active | '..realCount..' seen') or 'Network offline'); u.status:SetTextColor(unpack(incoming and red or connected and green or gray)); u.lock.label:SetText(self.db.locked and 'Unlock' or 'Lock'); local stats=self:GetCommunitySummary(); u.peerStatus:SetText(realCount..' other users recently seen'); u.coverage:SetText(stats.zones..' shared zones | '..stats.hidden..' private'); u.activity:SetText('Last presence received: '..stats.last); u.versions:SetText(stats.newer..' newer | '..stats.older..' older versions seen'); u.presence.label:SetText(self.db.communityVisible and 'Hide presence' or 'Share presence'); u.zone.label:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone'); local pages=math.max(1,math.ceil(#peers/4)); u.page=math.min(u.page,pages); u.pageText:SetText(u.page..' / '..pages); local y=132+math.min(4,math.max(0,#peers-(u.page-1)*4))*38; u.empty:SetShown(#peers==0); u.prev:SetShown(pages>1); u.next:SetShown(pages>1); u.pageText:SetShown(pages>1); for _,v in ipairs({u.prev,u.next,u.pageText}) do local _,_,_,x=v:GetPoint(); v:ClearAllPoints(); v:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',x,-y) end; if self.db.radarExpanded and u.tab=='Community' then u.frame:SetHeight(254+math.min(4,#peers)*38) end

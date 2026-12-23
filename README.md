@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.4.8 | WoW Forever | Creator: Pecirous
+Beta 0.1.5.2 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -115,3 +115,44 @@ History includes buff summary cards, hourly chart, and expandable detailed stati
 
 ### 0.1.4.8 Beta - Distribution correction
 Reissues the 0.1.4.7 History redesign with synchronized version metadata. No gameplay changes.
+
+## 0.1.4.9 Beta — Community History Test
+- History now includes local observations, direct player TIMER reports, and anonymous relayed history from reachable upgraded peers. Local, multi-character corroborated, and reported counts are separate. Corroboration is not proof of a server-wide drop.
+- History storage is separate from live timers, retaining up to 2,000 approximate episodes per realm/faction for 30 days. Reports within 60 seconds are grouped; layer identity remains unknown, so separate simultaneous layer drops may be merged. Older local history remains untouched.
+- The community channel exchanges bounded batches of up to eight observations using the existing ten-second transmission limiter. Automatic requests run approximately every five minutes; responses are staggered and rate-limited, rotating through available records. Recovery is gradual and incomplete if no online peer has the data. Relays do not add independent witness counts and do not transmit original reporter names.
+- Existing broadcasts / sync settings apply. History > Sharing toggles historical exchange; disabling does not erase archived history. Custom Alliance rules remain local-only, as in earlier releases. Realm scoping must match on both clients (check /fbnetwork status); the same faction is required. The network cannot discover all installations or guarantee cross-layer/faction coverage.
+- History offers 24-hour, 7-day and 30-day views, All reports / Local + multi / Local only filters, hoverable hourly bins, separate confidence counts, and a Sync history button. Personal aura gains are not counted as world drops. No cooldown predictions added.
+- Existing local-only slash statistics remain unchanged. Use the History window for community analytics.
+
+### In-game multiplayer beta checklist
+1. Back up the old AddOns/ForeverBuffRadar folder and account SavedVariables/ForeverBuffRadar.lua with the game closed. Install this ZIP in the same folder and retain SavedVariables.
+2. Both testers should use 0.1.4.9 on the same realm scope and faction, ideally outside the same guild/party to test the faction channel. Enable Network and Auto sync in Settings and Sharing in History. Check /fbnetwork status.
+3. Run /fbhistory test on one client. Wait up to 90 seconds for HISTORY TEST ACK from the other player. Then reverse roles. This does not insert a test drop or trigger an alert. /fbhistory status shows packets, backfill responses and ACK counts.
+4. On the client with existing real drop history, open History. On the other client, click Sync history (or /fbhistory sync); wait up to 90 seconds, longer if live traffic or cooldowns take priority. The receiver should show reported episodes; the sender retains local entries. Repeat after several minutes for more batches.
+5. Observe a real supported world buff drop on one tester. Check the second client's All reports view, local-only filter, and hover details. Repeated traffic must not create extra episodes or change the receiver's local timer. If two independent characters observe the same drop, the remote observer should see multi-character corroboration when both direct reports arrive.
+6. Reload both clients; archive should persist. Toggle Sharing off and confirm no new history exchange, then re-enable; existing data stays visible. Test all date filters and empty history. Screenshots and /fbhistory status help diagnose issues.
+7. Do not publish until the actual two-client handshake, live data and UI checks pass. The offline simulation is not proof that the Forever channel delivers addon chat correctly.
+
+Offline validation for this package: all Lua files compiled under Lua 5.4; simulated clients exercised the existing channel encoder/decoder, history request/reply, ACK handshake, legacy TIMER + history duplicates, distinct-character corroboration, relay neutrality, rejection of invalid packets, sharing opt-out, reload persistence, date/source filters, mocked UI refresh and archive expiration. Actual WoW Forever client/API behavior and visual fit remain untested.
+
+## 0.1.5.0 Beta — Calendar History
+- Daily timeline is the default history view. Move between individual calendar dates or choose a date from the month calendar (up to the rolling 30-day archive). Today returns to the current date.
+- Each day shows two buff summaries, a 24-hour timeline grouped by 30-minute slots, and a paginated chronological log with exact recorded times and evidence category (local, multi-character or reported). Hover slots to see the timestamps in that group.
+- Weekly heatmap displays a seven-calendar-day window ending on the selected date. The two colors represent each buff; hover cells for counts by source, or click a cell to open the daily timeline on that date.
+- The previous 24-hour / 7-day / 30-day hourly activity view remains available under Hourly activity, including detailed statistics.
+- Clock and evidence filters apply to all three views. Server time uses an approximate current offset; history is not guaranteed server-wide or layer-specific. Dates with no observations do not prove no drop occurred.
+- Existing archive, saved variables, network protocol, settings and live buff detection remain intact. No network or timer changes are included in this build.
+
+### Calendar beta checks
+Open History and confirm Daily timeline is selected. Use the date arrows, Today, and Choose date (including a different month); switch between Local, UTC and Server~; check old dates, empty days, exact timestamp tooltips, the evidence filter, pagination and the weekly heatmap-to-day click. Switch to Hourly activity and confirm the original ranges and expanded statistics still work. Reload and confirm existing history is present. This package requires actual in-game visual and interaction checks.
+Offline validation: Lua syntax and simulated client tests passed for daily/weekly/hourly views, calendar selection across months, exact recorded timestamps, source filtering, pagination, UTC/server/local date grouping, selected-date persistence across midnight, and weekly click-through. Prior history transport tests also passed. Actual in-game layout and client interactions still require testing.
+
+## 0.1.5.1 Beta — News publisher
+- Developer character matching accepts the authorized character's server-reported spacing, capitalization, grave accent representation and realm suffix. It still requires the server-reported sender to match an existing developer character (Back Stàbbeth or Axe Fugger); ordinary users cannot publish.
+- The News tab shows announcement status, recorded publication time, cached message, and network status. The developer-only publisher includes a status selector, message editor, Publish, Resend and Clear.
+- /fbmotd status prints the detected character name and authorization result, last submission and receive/rejection counts. /fbmotd request or Check for news schedules a rate-limited request. A developer must be online on the receiving faction channel; publication is not global across factions or servers.
+- Existing MOTD wire format and SavedVariables are unchanged. The new request is supported by upgraded peers; older builds may still reject realm-suffixed developer names.
+- Actual in-game delivery and the publisher layout require live testing.
+
+## 0.1.5.2 Beta — Developer whitelist
+- Divine Diddle added to the existing authorized News publisher and receiver whitelist. No other feature changes.

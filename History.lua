@@ -496,6 +496,14 @@ SlashCmdList["FOREVERBUFFSHISTORY"] =
         if msg == "stats" then
             FB:ShowDropStatistics("onyxia")
 
+        elseif msg == "sync" then
+            FB:RequestCommunityHistory(false)
+        elseif msg == "status" then
+            FB:ShowCommunityHistoryStatus()
+        elseif msg == "test" then
+            FB:TestCommunityHistory()
+        elseif msg == "on" or msg == "off" then
+            FB:SetHistorySharing(msg == "on")
         elseif msg == "recent" then
             FB:ShowRecentDrops("onyxia")
 
@@ -503,6 +511,7 @@ SlashCmdList["FOREVERBUFFSHISTORY"] =
             FB:ShowHourlyStatistics("onyxia")
 
         else
+            FB:Print("/fbhistory sync | status | test | on | off")
             FB:Print("/fbhistory stats")
             FB:Print("/fbhistory recent")
             FB:Print("/fbhistory hours")
