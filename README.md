@@ -1,6 +1,6 @@
 # ForeverBuffRadar
 
-Beta 0.1.5.2 | WoW Forever | Creator: Pecirous
+Beta 0.1.5.3 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
@@ -156,3 +156,10 @@ Offline validation: Lua syntax and simulated client tests passed for daily/weekl
 
 ## 0.1.5.2 Beta — Developer whitelist
 - Divine Diddle added to the existing authorized News publisher and receiver whitelist. No other feature changes.
+
+
+## 0.1.5.3 Beta — Compact personal timers
+- The small radar header now shows both personal world buff timers side by side, with recognizable buff icons and short names. Horde sees Dragonslayer and Warchief; Alliance sees Dragonslayer and Stormwind.
+- Active timers count down once per second, turn gold with five minutes left, and show Inactive when no aura is present. Active with unknown duration is shown without a guessed countdown. A red name/icon indicates incoming or release activity.
+- The existing compact dimensions, draggable header and expand/collapse dropdown are unchanged. Network status is moved into Community; the full Buffs, Community, Settings and News tabs remain.
+- No changes to buff detection, networking, history, notifications or saved settings.

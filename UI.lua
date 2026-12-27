@@ -70,13 +70,23 @@ function FB:CreateUI()
  local u=self.UI; if u.frame then return end
  local f=CreateFrame('Frame','ForeverBuffRadarUnified',UIParent); u.frame=f; f:SetSize(290,46); f:SetClampedToScreen(true); f:SetMovable(true); f:EnableMouse(true); f:SetFrameStrata('MEDIUM'); u.backdrops={}; local border=rect(f,.60,.48,.27,1); border:ClearAllPoints(); border:SetPoint('TOPLEFT'); border:SetPoint('TOPRIGHT'); border:SetHeight(1); for _,side in ipairs({'LEFT','RIGHT','BOTTOM'}) do local t=f:CreateTexture(nil,'BACKGROUND'); t:SetColorTexture(.60,.48,.27,1); if side=='BOTTOM' then t:SetPoint('BOTTOMLEFT'); t:SetPoint('BOTTOMRIGHT'); t:SetHeight(1) else t:SetPoint('TOP'..side); t:SetPoint('BOTTOM'..side); t:SetWidth(1) end end
  local h=CreateFrame('Button',nil,f); h:SetPoint('TOPLEFT',1,-1); h:SetSize(288,44); table.insert(u.backdrops,rect(h,.045,.055,.075,1)); h:RegisterForDrag('LeftButton'); h:SetScript('OnDragStart',function() if not FB.db.locked then f:StartMoving() end end); h:SetScript('OnDragStop',function() f:StopMovingOrSizing(); FB:SaveUIPosition() end); h:SetScript('OnClick',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
- local faction=UnitFactionGroup and UnitFactionGroup('player')
- local tint=faction=='Horde' and {.65,.12,.16} or faction=='Alliance' and {.16,.36,.75} or nil
- if tint then
-  local glow=h:CreateTexture(nil,'BORDER'); glow:SetPoint('TOPLEFT',2,-2); glow:SetSize(40,40); glow:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\FactionGlow'); glow:SetVertexColor(tint[1],tint[2],tint[3],.48)
+ -- Compact header: two personal timers at the existing 290 x 46 size.
+ -- Keep the whole header draggable/clickable and retain the dropdown arrow.
+ u.header=h
+ u.icons={}; u.compactTimers={}
+ local buffs=self:GetAvailableBuffs()
+ for i,key in ipairs(buffs) do
+  local x=8+(i-1)*124
+  u.icons[key]=icon(h,x,9,key,26)
+  local t={}
+  t.name=text(h,x+32,5,self:GetBuffConfig(key).shortName or self:GetBuffName(key),gold,11,91)
+  t.value=text(h,x+32,20,'Inactive',gray,16,91)
+  u.compactTimers[key]=t
  end
- local emblem=h:CreateTexture(nil,'ARTWORK'); emblem:SetPoint('TOPLEFT',8,-8); emblem:SetSize(28,28); emblem:SetTexture('Interface\\AddOns\\ForeverBuffRadar\\Media\\Radar'); if tint then emblem:SetTexture('Interface\\Timer\\'..faction..'-Logo'); emblem:SetVertexColor(1,1,1,1) else emblem:SetVertexColor(unpack(gold)) end; text(h,43,4,'Buff Radar',gold,17); u.status=text(h,43,25,'Listening',green,10,145); u.arrow=button(h,257,10,26,'v',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
- u.icons={}; for i,key in ipairs(self:GetAvailableBuffs()) do u.icons[key]=icon(h,194+(i-1)*30,9,key,26) end
+ if #buffs>1 then
+  local sep=h:CreateTexture(nil,'ARTWORK'); sep:SetPoint('TOPLEFT',128,-9); sep:SetSize(1,26); sep:SetColorTexture(.47,.39,.23,.64)
+ end
+ u.arrow=button(h,257,10,26,'v',function() FB.db.radarExpanded=not FB.db.radarExpanded; FB:ApplyUISettings() end)
  local body=CreateFrame('Frame',nil,f); u.body=body; body:SetPoint('TOPLEFT',1,-47); body:SetPoint('BOTTOMRIGHT',-1,1); table.insert(u.backdrops,rect(body,.045,.055,.075,1)); u.panels={}; u.tabs={}; u.tab='Buffs'
  for i,k in ipairs({'Buffs','Community','Settings','News'}) do local tab=k; u.tabs[k]=button(body,8+(i-1)*69,6,66,k,function() FB:SelectRadarTab(tab) end); local t=u.tabs[k]:CreateTexture(nil,'ARTWORK'); t:SetPoint('BOTTOMLEFT',4,0); t:SetPoint('BOTTOMRIGHT',-4,0); t:SetHeight(2); t:SetColorTexture(unpack(gold)); u.tabs[k].underline=t; local p=CreateFrame('Frame',nil,body); p:SetPoint('TOPLEFT',0,-35); p:SetPoint('BOTTOMRIGHT',0,0); u.panels[k]=p end
  local news=u.panels.News
@@ -158,8 +168,33 @@ function FB:UpdateUI()
  local u=self.UI; if not u.frame then return end
  if u.tab=='News' then self:RefreshMOTD() end
  local peers=self:GetCommunityDisplayPeers(); local realCount=#self:GetCommunityPeers(); local connected=self:CanUseNetwork(); local incoming
- for key,r in pairs(u.rows) do local state=self:GetLiveState(key); local timer=self:GetDisplayTimer(key); local personal=self:GetPersonalRemaining(key); local c=gray; if state=='incoming' or state=='release' then c=red; incoming=self:GetBuffConfig(key).shortName or self:GetBuffName(key) elseif state=='confirmed' or state=='observed' then c=green elseif state=='reported' then c=gold end; u.icons[key].edge:SetColorTexture(c[1],c[2],c[3],1); r.state:SetText(self:GetLiveStateLabel(key)); r.state:SetTextColor(unpack(c)); r.drop:SetText(timer and timer.lastDrop and ((timer.reported and 'Reported: ' or 'Last drop: ')..self:FormatTime(math.max(0,self:GetCurrentTime()-timer.lastDrop))..' ago') or 'No drop recorded'); r.bar:SetValue(personal and math.min(1,math.max(0,personal/(self:GetBuffDuration(key) or 1))) or 0); r.personal:SetText(personal and personal>0 and self:FormatTime(personal) or self:HasPersonalBuff(key) and 'Active' or 'Inactive') end
- u.launcherIncoming=incoming; u.status:SetText(incoming and incoming..' incoming!' or connected and ('Network active | '..realCount..' seen') or 'Network offline'); u.status:SetTextColor(unpack(incoming and red or connected and green or gray)); u.lock.label:SetText(self.db.locked and 'Unlock' or 'Lock'); local stats=self:GetCommunitySummary(); u.peerStatus:SetText(realCount..' other users recently seen'); u.coverage:SetText(stats.zones..' shared zones | '..stats.hidden..' private'); u.activity:SetText('Last presence received: '..stats.last); u.versions:SetText(stats.newer..' newer | '..stats.older..' older versions seen'); u.presence.label:SetText(self.db.communityVisible and 'Hide presence' or 'Share presence'); u.zone.label:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone'); local pages=math.max(1,math.ceil(#peers/4)); u.page=math.min(u.page,pages); u.pageText:SetText(u.page..' / '..pages); local y=132+math.min(4,math.max(0,#peers-(u.page-1)*4))*38; u.empty:SetShown(#peers==0); u.prev:SetShown(pages>1); u.next:SetShown(pages>1); u.pageText:SetShown(pages>1); for _,v in ipairs({u.prev,u.next,u.pageText}) do local _,_,_,x=v:GetPoint(); v:ClearAllPoints(); v:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',x,-y) end; if self.db.radarExpanded and u.tab=='Community' then u.frame:SetHeight(254+math.min(4,#peers)*38) end
+ for key,r in pairs(u.rows) do
+  local state=self:GetLiveState(key); local timer=self:GetDisplayTimer(key); local personal=self:GetPersonalRemaining(key)
+  local active=self:HasPersonalBuff(key)
+  local coming=state=='incoming' or state=='release'
+  local c=gray
+  if coming then c=red; incoming=self:GetBuffConfig(key).shortName or self:GetBuffName(key)
+  elseif state=='confirmed' or state=='observed' then c=green
+  elseif state=='reported' then c=gold end
+  local value=personal and personal>0 and self:FormatTime(personal) or active and 'Active' or 'Inactive'
+  local compact=u.compactTimers[key]
+  -- Never invent a countdown if the client has no known aura duration.
+  local tc=personal and personal>0 and (personal<=300 and gold or green) or active and green or gray
+  compact.value:SetText(value)
+  compact.value:SetTextColor(unpack(tc))
+  compact.name:SetTextColor(unpack(coming and red or gold))
+  local ec=coming and red or tc; u.icons[key].edge:SetColorTexture(ec[1],ec[2],ec[3],1)
+  r.state:SetText(self:GetLiveStateLabel(key)); r.state:SetTextColor(unpack(c))
+  r.drop:SetText(timer and timer.lastDrop and ((timer.reported and 'Reported: ' or 'Last drop: ')..self:FormatTime(math.max(0,self:GetCurrentTime()-timer.lastDrop))..' ago') or 'No drop recorded')
+  r.bar:SetValue(personal and math.min(1,math.max(0,personal/(self:GetBuffDuration(key) or 1))) or 0)
+  r.personal:SetText(value)
+ end
+ u.launcherIncoming=incoming
+ u.lock.label:SetText(self.db.locked and 'Unlock' or 'Lock')
+ local stats=self:GetCommunitySummary()
+ u.peerStatus:SetText((connected and 'Network active | ' or 'Network offline | ')..realCount..' seen')
+ u.peerStatus:SetTextColor(unpack(connected and green or gray))
+ u.coverage:SetText(stats.zones..' shared zones | '..stats.hidden..' private'); u.activity:SetText('Last presence received: '..stats.last); u.versions:SetText(stats.newer..' newer | '..stats.older..' older versions seen'); u.presence.label:SetText(self.db.communityVisible and 'Hide presence' or 'Share presence'); u.zone.label:SetText(self.db.communityShareZone and 'Hide zone' or 'Share zone'); local pages=math.max(1,math.ceil(#peers/4)); u.page=math.min(u.page,pages); u.pageText:SetText(u.page..' / '..pages); local y=132+math.min(4,math.max(0,#peers-(u.page-1)*4))*38; u.empty:SetShown(#peers==0); u.prev:SetShown(pages>1); u.next:SetShown(pages>1); u.pageText:SetShown(pages>1); for _,v in ipairs({u.prev,u.next,u.pageText}) do local _,_,_,x=v:GetPoint(); v:ClearAllPoints(); v:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',x,-y) end; if self.db.radarExpanded and u.tab=='Community' then u.frame:SetHeight(254+math.min(4,#peers)*38) end
  u.diagnostics:ClearAllPoints(); u.diagnostics:SetPoint('TOPLEFT',u.panels.Community,'TOPLEFT',10,-(y+30))
  for i,r in ipairs(u.peerRows) do local a=peers[(u.page-1)*4+i]; r.peer=a; r.name:SetText(a and (a.name..' v'..a.version) or ''); r.zone:SetText(a and a.zone or ''); r.whisper:SetShown(a~=nil and not a.test); r.invite:SetShown(a~=nil and not a.test) end
  for _,refresh in ipairs(u.checks) do refresh() end; u.refreshingSliders=true; u.scaleSlider:SetValue(self.db.scale or 1); u.opacitySlider:SetValue(self.db.uiOpacity or .85); u.refreshingSliders=false; u.scale:SetText(math.floor((self.db.scale or 1)*100+.5)..'%'); u.opacity:SetText(math.floor((self.db.uiOpacity or .85)*100+.5)..'%')
