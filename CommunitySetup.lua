@@ -32,6 +32,40 @@ function FB:InitializeCommunity()
 
     self.Community.auras =
         self.db.communityAuras[scope]
+
+    -- Evidence is scoped per character; realm/faction rules remain shared.
+    self.db.communityCaptures = type(self.db.communityCaptures)=="table" and self.db.communityCaptures or {}
+    local captureScope=scope..":"..tostring(self.player or "Unknown")
+    local saved=self.db.communityCaptures[captureScope]
+    if type(saved)~="table" then saved={};self.db.communityCaptures[captureScope]=saved end
+    self.Community.savedCaptures=saved
+    local capture=type(saved.activeKey)=="string" and saved[saved.activeKey] or nil
+    self.Community.capture=type(capture)=="table" and capture.active==true and capture or nil
+    self.Community.captureBaseline=nil -- Never reuse a previous login's expiration timestamps.
+    if self.Community.capture then self.Community.selectedBuff=self.Community.capture.buffKey end
+end
+
+function FB:GetSavedCommunityCapture(buffKey)
+    local captures=self.Community.savedCaptures
+    if captures then return captures[buffKey or self.Community.selectedBuff] end
+    local capture=self.Community.capture
+    if capture and capture.buffKey==(buffKey or self.Community.selectedBuff) then return capture end
+end
+
+function FB:PauseCommunityCapture()
+    local capture=self.Community.capture
+    if capture then capture.active=false end
+    if self.Community.savedCaptures then self.Community.savedCaptures.activeKey=nil end
+    self.Community.capture=nil
+    self.Community.captureBaseline=nil
+end
+
+function FB:ResetCommunityCaptureBaseline()
+    self.Community.captureBaseline=nil
+    local capture=self.Community.capture
+    if capture and self.db.enabled and self:IsInBuffCity(capture.buffKey) then
+        self.Community.captureBaseline=self:ScanCommunityAuras()
+    end
 end
 
 function FB:IsCommunityAvailable()
@@ -66,8 +100,11 @@ function FB:RequiresCommunitySetup()
         local rule =
             self:GetCommunityRule(buffKey)
 
-        if not rule
-            or rule.validated ~= true then
+        local builtin=false
+        for _, known in ipairs(self:GetAnnouncementRules()) do
+            if known.buffKey==buffKey and known.stage=="incoming" then builtin=true;break end
+        end
+        if not builtin and (not rule or rule.validated ~= true) then
 
             return true
         end
@@ -85,23 +122,32 @@ function FB:StartCommunityCapture(buffKey)
         or not self:IsInBuffCity(buffKey) then
 
         self:Print(
-            "Visit Stormwind City "
+            "Visit a supported Alliance buff area "
             .. "before starting capture."
         )
 
         return false
     end
 
-    self.Community.capture = {
-        buffKey = buffKey,
-        started = self:GetCurrentTime(),
-        messages = {},
-        auras = {},
-        previousAuras = self:ScanCommunityAuras(),
-    }
+    if not self.Community.savedCaptures then self:InitializeCommunity() end
+    self:PauseCommunityCapture()
+    local saved=self.Community.savedCaptures
+    local capture=saved[buffKey]
+    if type(capture)~="table" then
+        capture={buffKey=buffKey,started=self:GetCurrentTime(),messages={},auras={},auraHistory={}}
+        saved[buffKey]=capture
+    end
+    capture.active=true
+    capture.messages=capture.messages or {}
+    capture.auras=capture.auras or {}
+    capture.auraHistory=capture.auraHistory or {}
+    self.Community.selectedBuff=buffKey
+    self.Community.capture=capture
+    saved.activeKey=buffKey
+    self:ResetCommunityCaptureBaseline()
 
     self:Print(
-        "Capture started for "
+        "Capture started/resumed for "
         .. self:GetBuffName(buffKey)
         .. ". Wait for a new world buff."
     )
@@ -123,11 +169,7 @@ function FB:CaptureCommunityNPC(
         return
     end
 
-    if event ~= "CHAT_MSG_MONSTER_YELL"
-        and event ~= "CHAT_MSG_MONSTER_SAY" then
-
-        return
-    end
+    if not self:IsNPCDialogueEvent(event) then return end
 
     if not self:IsInBuffCity(
         capture.buffKey
@@ -135,8 +177,8 @@ function FB:CaptureCommunityNPC(
         return
     end
 
-    if type(message) ~= "string"
-        or type(sender) ~= "string"
+    if not self:IsReadableNPCText(message)
+        or not self:IsReadableNPCText(sender)
         or message == ""
         or sender == "" then
 
@@ -147,6 +189,7 @@ function FB:CaptureCommunityNPC(
         message = message,
         sender = sender,
         timestamp = self:GetCurrentTime(),
+        event = event,
     })
 
     while #capture.messages > 100 do
@@ -201,16 +244,15 @@ function FB:CaptureCommunityAuras()
     if not self:IsInBuffCity(
         capture.buffKey
     ) then
+        self.Community.captureBaseline=nil
         return
     end
 
     local current =
         self:ScanCommunityAuras()
 
-    local previous =
-        capture.previousAuras
-
-    capture.previousAuras = current
+    local previous = self.Community.captureBaseline
+    self.Community.captureBaseline = current
 
     if not previous then
         return
@@ -253,6 +295,12 @@ function FB:CaptureCommunityAuras()
                     self:GetCurrentTime(),
             }
 
+            -- Preserve earlier captured pairings even if the aura later refreshes.
+            capture.auraHistory=capture.auraHistory or {}
+            local list=capture.auraHistory[spellID] or {}
+            capture.auraHistory[spellID]=list
+            list[#list+1]=capture.auras[spellID]
+            while #list>20 do table.remove(list,1) end
             self:Print(
                 "Fresh aura captured: "
                 .. aura.name
@@ -267,11 +315,10 @@ function FB:CaptureCommunityAuras()
 end
 
 function FB:ShowCommunityCapture()
-    local capture =
-        self.Community.capture
+    local capture = self:GetSavedCommunityCapture()
 
     if not capture then
-        self:Print("No active capture.")
+        self:Print("No saved capture for the selected buff.")
         return
     end
 
@@ -286,7 +333,7 @@ function FB:ShowCommunityCapture()
             index
             .. ". "
             .. entry.sender
-            .. ": "
+            .. " [" .. tostring(entry.event or "NPC") .. "]: "
             .. entry.message
         )
     end
@@ -319,11 +366,10 @@ function FB:SaveCommunityRule(
         return false
     end
 
-    local capture =
-        self.Community.capture
+    local capture = self:GetSavedCommunityCapture()
 
     if not capture then
-        self:Print("Start a capture first.")
+        self:Print("No saved capture for the selected buff.")
         return false
     end
 
@@ -336,8 +382,17 @@ function FB:SaveCommunityRule(
     local entry =
         capture.messages[messageIndex]
 
-    local aura =
-        capture.auras[spellID]
+    local aura = capture.auras[spellID]
+    -- Match the selected message with the earliest subsequent captured
+    -- fresh aura; later renewals must not destroy an earlier valid pair.
+    if entry and capture.auraHistory and capture.auraHistory[spellID] then
+        for _, observed in ipairs(capture.auraHistory[spellID]) do
+            if observed.timestamp>=entry.timestamp and observed.timestamp-entry.timestamp<=90 then
+                aura=observed
+                break
+            end
+        end
+    end
 
     phrase =
         self:NormalizeNPCText(phrase)
@@ -424,7 +479,9 @@ function FB:SaveCommunityRule(
         duration = aura.duration,
     }
 
-    self.Community.capture = nil
+    if self.Community.capture==capture then self:PauseCommunityCapture() end
+    capture.active=false
+    -- Retain saved evidence for later review; explicit clear removes it.
 
     self:Print(
         "Configuration saved locally. "
@@ -449,11 +506,10 @@ function FB:ProcessCommunityNPC(
         return
     end
 
-    if event ~= "CHAT_MSG_MONSTER_YELL"
-        and event ~= "CHAT_MSG_MONSTER_SAY" then
+    if not self:IsNPCDialogueEvent(event) then return end
 
-        return
-    end
+    if not self:IsReadableNPCText(message) or not self:IsReadableNPCText(sender) then return end
+    if self:MatchVerifiedAnnouncement(sender, message) then return end
 
     local text =
         self:NormalizeNPCText(message)
@@ -711,7 +767,10 @@ function FB:RefreshCommunitySetup()
         self:GetBuffName(buffKey)
     )
 
-    if rule and rule.validated then
+    if buffKey == "stormwind" then
+        frame.status:SetText("Status: Built-in Crier rule (beta)")
+        frame.status:SetTextColor(1, 0.8, 0.2)
+    elseif rule and rule.validated then
         frame.status:SetText(
             "Status: Locally validated"
         )
@@ -739,8 +798,7 @@ function FB:RefreshCommunitySetup()
         )
     end
 
-    local capture =
-        self.Community.capture
+    local capture = self:GetSavedCommunityCapture()
 
     if capture then
         local count = 0
@@ -750,7 +808,7 @@ function FB:RefreshCommunitySetup()
         end
 
         frame.captureStatus:SetText(
-            "Capturing: "
+            ((capture.active and self:IsInBuffCity(capture.buffKey)) and "Capturing: " or "Saved / paused: ")
             .. self:GetBuffName(
                 capture.buffKey
             )
@@ -952,21 +1010,16 @@ function FB:CreateCommunitySetup()
     frame.status = label("", 130)
 
     label(
-        "2. Start capture in Stormwind "
+        "2. Start capture near a Crier or in Stormwind "
         .. "before the next buff announcement.",
         158
     )
 
     button(
-        "Start Capture",
+        "Start / Resume",
         18, 190, 190,
         function()
-            if FB:StartCommunityCapture(
-                FB.Community.selectedBuff
-            ) then
-                FB.Community.capture.previousAuras =
-                    FB:ScanCommunityAuras()
-            end
+            FB:StartCommunityCapture(FB.Community.selectedBuff)
         end
     )
 
@@ -1081,11 +1134,16 @@ SlashCmdList["FOREVERBUFFSCOMMUNITY"] =
         elseif msg == "capture" then
             FB:ShowCommunityCapture()
 
-        elseif msg == "cancel" then
-            FB.Community.capture = nil
+        elseif msg == "cancel" or msg == "pause" then
+            FB:PauseCommunityCapture()
             FB:RefreshCommunitySetup()
-
-            FB:Print("Capture cancelled.")
+            FB:Print("Capture paused. Saved messages and auras are retained.")
+        elseif msg == "clear capture confirm" then
+            local selected=FB.Community.selectedBuff
+            if FB.Community.capture and FB.Community.capture.buffKey==selected then FB:PauseCommunityCapture() end
+            if FB.Community.savedCaptures then FB.Community.savedCaptures[selected]=nil end
+            FB:RefreshCommunitySetup()
+            FB:Print("Saved capture cleared for the selected buff.")
 
         else
             FB:OpenCommunitySetup()
@@ -1099,6 +1157,8 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 frame:RegisterEvent("CHAT_MSG_MONSTER_YELL")
 frame:RegisterEvent("CHAT_MSG_MONSTER_SAY")
+pcall(frame.RegisterEvent, frame, "CHAT_MSG_MONSTER_EMOTE")
+pcall(frame.RegisterEvent, frame, "CHAT_MSG_RAID_BOSS_EMOTE")
 frame:RegisterEvent("UNIT_AURA")
 
 frame:SetScript(
@@ -1120,9 +1180,10 @@ frame:SetScript(
         if event == "PLAYER_ENTERING_WORLD"
             or event == "ZONE_CHANGED_NEW_AREA" then
 
-            FB.Community.capture = nil
+            -- Keep captured evidence across travel and reload. Only reset
+            -- transient matching and aura baseline at a map transition.
             FB.Community.pending = {}
-
+            FB:ResetCommunityCaptureBaseline()
             FB:RefreshCommunitySetup()
 
         elseif event == "UNIT_AURA" then

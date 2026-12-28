@@ -4,7 +4,7 @@ ForeverBuffs = ForeverBuffs or {}
 local FB = ForeverBuffs
 
 FB.name = "ForeverBuffRadar"
-FB.version = "0.1.5.3"
+FB.version = "0.1.5.5"
 FB.initialized = false
 
 FB.defaults = {
@@ -402,7 +402,7 @@ function FB:SetEnabled(enabled)
 
         if self.Community then
             self.Community.pending = {}
-            self.Community.capture = nil
+            if self.PauseCommunityCapture then self:PauseCommunityCapture() end
         end
 
         if self.LeaveNetwork then

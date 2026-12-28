@@ -14,6 +14,8 @@ FB.NPC = {
     confirmed = 0,
     expired = 0,
     candidates = 0,
+    dialogueEvents = {},
+    unreadable = 0,
 }
 
 function FB:InitializeNPCDetection()
@@ -31,8 +33,23 @@ function FB:InitializeNPCDetection()
         self.AnnouncementRules or {}
 end
 
+-- Accept documented NPC-only events; never ordinary player chat.
+function FB:IsNPCDialogueEvent(event)
+    return event == "CHAT_MSG_MONSTER_YELL"
+        or event == "CHAT_MSG_MONSTER_SAY"
+        or event == "CHAT_MSG_MONSTER_EMOTE"
+        or event == "CHAT_MSG_RAID_BOSS_EMOTE"
+end
+
+function FB:IsReadableNPCText(value)
+    if type(issecretvalue) == "function" and issecretvalue(value) then
+        return false
+    end
+    return type(value) == "string"
+end
+
 function FB:NormalizeNPCText(text)
-    if type(text) ~= "string" then
+    if not self:IsReadableNPCText(text) then
         return ""
     end
 
@@ -119,14 +136,10 @@ function FB:IdentifyAnnouncement(message)
         "rend blackhand",
         1,
         true
-    ) or string.find(
-        text,
-        "warchief's blessing",
-        1,
-        true
     ) then
-        return "warchief"
+        return self.faction == "Alliance" and "stormwind" or "warchief"
     end
+    if string.find(text, "warchief's blessing", 1, true) then return "warchief" end
 
     if string.find(
         text,
@@ -439,18 +452,14 @@ function FB:CaptureNPCMessage(
         return
     end
 
-    if type(message) ~= "string"
-        or type(sender) ~= "string" then
-
+    if not self:IsNPCDialogueEvent(event) then return end
+    self.NPC.dialogueEvents[event] = (self.NPC.dialogueEvents[event] or 0) + 1
+    if not self:IsReadableNPCText(message) or not self:IsReadableNPCText(sender) then
+        self.NPC.unreadable = self.NPC.unreadable + 1
         return
     end
-
-    -- Never accept ordinary player
-    -- chat as an NPC announcement.
-
-    if event ~= "CHAT_MSG_MONSTER_YELL"
-        and event ~= "CHAT_MSG_MONSTER_SAY" then
-
+    if message == "" or sender == "" then
+        self.NPC.unreadable = self.NPC.unreadable + 1
         return
     end
 
@@ -516,7 +525,7 @@ function FB:CaptureNPCMessage(
             and GetSubZoneText()
             or "",
 
-        identity = identity,
+        identity = rule and rule.identity or identity,
         verified = rule ~= nil,
 
         stage = rule
@@ -611,10 +620,17 @@ function FB:ConfirmNPCBuffDrop(
     local config =
         self:GetBuffConfig(buffKey)
 
-    if not config
-        or config.auraVerified ~= true then
-
-        return false
+    if not config then return false end
+    -- For Alliance, database-listed IDs are candidates until observed on
+    -- the live client. Require the exact aura name AND a known ID, paired
+    -- with the specific NPC announcement and a fresh acquisition below.
+    if config.auraVerified ~= true then
+        if buffKey ~= "stormwind" or self.faction ~= "Alliance"
+            or not pending.ruleID or pending.ruleID ~= "alliance_stormwind_incoming"
+            or not self:IsReadableNPCText(aura.name)
+            or self:NormalizeNPCText(aura.name) ~= self:NormalizeNPCText(config.buffName) then
+            return false
+        end
     end
 
     local identifiedKey =
@@ -827,6 +843,7 @@ function FB:ShowNPCHistory(limit)
             .. tostring(entry.zone)
             .. " | Faction: "
             .. tostring(entry.faction)
+            .. " | Event: " .. tostring(entry.event or "aura")
         )
 
         self:Print(
@@ -868,6 +885,11 @@ function FB:ShowNPCStatus()
         "Observed announcement rules: "
         .. #self:GetAnnouncementRules()
     )
+
+    for _, event in ipairs({"CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_RAID_BOSS_EMOTE"}) do
+        self:Print(event .. ": " .. tostring(self.NPC.dialogueEvents[event] or 0))
+    end
+    self:Print("Unreadable/empty NPC payloads: " .. self.NPC.unreadable)
 
     self:Print(
         "Captured: "
@@ -934,8 +956,8 @@ function FB:ShowNPCSetup()
 
     if self.faction == "Alliance" then
         self:Print(
-            "Alliance announcement rules "
-            .. "require community testing."
+            "Stormwind Crier built-in rules enabled; "
+            .. "live timing requires community testing."
         )
 
         self:Print(
@@ -1063,6 +1085,8 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 frame:RegisterEvent("CHAT_MSG_MONSTER_YELL")
 frame:RegisterEvent("CHAT_MSG_MONSTER_SAY")
+pcall(frame.RegisterEvent, frame, "CHAT_MSG_MONSTER_EMOTE")
+pcall(frame.RegisterEvent, frame, "CHAT_MSG_RAID_BOSS_EMOTE")
 
 frame:SetScript(
     "OnEvent",

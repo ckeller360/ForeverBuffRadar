@@ -614,6 +614,7 @@ function FB:CheckAnnouncement(
     event
 )
     if not self.db.enabled
+        or (type(issecretvalue) == "function" and issecretvalue(message))
         or type(message) ~= "string" then
 
         return
@@ -638,15 +639,10 @@ function FB:CheckAnnouncement(
         "rend blackhand",
         1,
         true
-    ) or string.find(
-        text,
-        "warchief's blessing",
-        1,
-        true
     ) then
-
+        buffKey = self.faction == "Alliance" and "stormwind" or "warchief"
+    elseif string.find(text, "warchief's blessing", 1, true) then
         buffKey = "warchief"
-
     elseif string.find(
         text,
         "onyxia",

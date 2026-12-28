@@ -193,6 +193,10 @@ FB.BuffDistributionZones = {
         "Goldshire",
         "Lakeshire",
         "Sentinel Hill",
+        -- Crier distribution zones (the NPC evidence remains mandatory).
+        "Elwynn Forest",
+        "Redridge Mountains",
+        "Westfall",
     },
 }
 
@@ -217,14 +221,14 @@ FB.CandidateNPCs = {
     },
 }
 
--- Observed Horde announcement rules.
+-- Observed Horde and database-backed Alliance announcement rules.
 --
 -- Required phrases must all appear.
 -- Variable player names are permitted.
 -- NPC sender matching remains mandatory.
 --
--- Alliance rules will be added after
--- community testing.
+-- Alliance Stormwind Crier phrases come from the Forever NPC database.
+-- Live timing and cross-client incoming delivery still require validation.
 
 FB.AnnouncementRules = {
     Horde = {
@@ -348,7 +352,43 @@ FB.AnnouncementRules = {
         },
     },
 
-    Alliance = {},
+    Alliance = {
+        -- Reference: wowhead.com/forever/npc=269863/stormwind-crier
+        -- Match only the specific Rend announcement, never generic news.
+        {
+            id = "alliance_stormwind_incoming",
+            sender = "Stormwind Crier",
+            buffKey = "stormwind",
+            identity = "stormwind",
+            stage = "incoming",
+            requiredPhrases = {
+                "great heroes of the alliance",
+                "slain rend blackhand",
+                "dark horde",
+            },
+            observed = true,
+            timingVerified = false,
+            allowBroadcast = false,
+            requireFreshAura = true,
+        },
+        {
+            id = "alliance_stormwind_release",
+            sender = "Stormwind Crier",
+            buffKey = "stormwind",
+            identity = "stormwind",
+            stage = "release",
+            requiredPhrases = {
+                "carry his blessing forth",
+                "glory of your king",
+                "city of stormwind",
+            },
+            observed = true,
+            timingVerified = false,
+            allowBroadcast = false,
+            requirePending = true,
+            requireFreshAura = true,
+        },
+    },
 }
 
 -- Community configuration defaults.

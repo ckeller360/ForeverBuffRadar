@@ -1,13 +1,13 @@
 # ForeverBuffRadar
 
-Beta 0.1.5.3 | WoW Forever | Creator: Pecirous
+Beta 0.1.5.5 | WoW Forever | Creator: Pecirous
 
 Live world buff notifications for players questing, leveling and farming away from capital cities. Not a raid preparation tool.
 
 ## Installation
 1. Extract the ZIP into your WoW Forever `Interface/AddOns` directory. The resulting folder must be `ForeverBuffRadar`, with `ForeverBuffRadar.toc` directly inside it.
 2. Enable ForeverBuffRadar on the character selection AddOns screen. Log in or `/reload`.
-3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde needs no manual setup; Alliance detection still requires community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
+3. Log in and play. New installations automatically join the faction network; existing network preferences are preserved. Settings can disable the network. Diagnostics are optional troubleshooting tools. Horde and Might of Stormwind now have built-in rules. Alliance Onyxia may still require community configuration. Network messages use a shared chat channel; reports are not authenticated and delivery is not guaranteed.
 
 ## New in 0.1.4.5
 
@@ -53,6 +53,7 @@ Live world buff notifications for players questing, leveling and farming away fr
 Horde: Rallying Cry of the Dragonslayer and Warchief's Blessing. Alliance: Dragonslayer and Might of Stormwind (community testing required). Onyxia and Nefarian share an aura; aura alone cannot identify the drop. Estimated drop cooldowns are retired; saved overrides are retained but ignored. Layer identity remains unverified. Player reports are estimates, not confirmed local drops. Buff duration is not the drop cooldown.
 
 ## Alliance configuration guide
+Might of Stormwind has a built-in Crier rule; these steps are optional for collecting additional Stormwind evidence and remain available for custom Onyxia rules.
 1. Visit Stormwind City and open `/fbsetup`. Select the buff and start capture before a fresh drop.
 2. After the announcement and fresh aura, select View Captured Data. Note the NPC message index and aura spell ID.
 3. Enter the index, a distinctive phrase of at least 20 characters from the NPC message (must identify Onyxia for that buff), and the spell ID. Save the rule.
@@ -163,3 +164,19 @@ Offline validation: Lua syntax and simulated client tests passed for daily/weekl
 - Active timers count down once per second, turn gold with five minutes left, and show Inactive when no aura is present. Active with unknown duration is shown without a guessed countdown. A red name/icon indicates incoming or release activity.
 - The existing compact dimensions, draggable header and expand/collapse dropdown are unchanged. Network status is moved into Community; the full Buffs, Community, Settings and News tabs remain.
 - No changes to buff detection, networking, history, notifications or saved settings.
+
+
+## 0.1.5.4 Beta — Alliance Stormwind Crier
+- Built-in Alliance Might of Stormwind announcement and release cues based on the documented Forever Stormwind Crier NPC dialogue (Wowhead Forever NPC 269863). A generic news yell alone does not trigger an alert.
+- Capture includes NPC say, yell, monster emote and raid boss emote. Added Elwynn Forest, Westfall and Redridge Mountains to supported distribution-area checks; actual NPC and exact phrase checks remain mandatory.
+- Alliance Rend dialogue is now correctly assigned to Might of Stormwind, not Warchief's Blessing. Paired local confirmation requires a known Might of Stormwind aura ID, its exact name, and a fresh acquisition within the existing confirmation window.
+- Local incoming alerts are enabled with no manual Stormwind rule; untested incoming broadcast is not enabled. Confirmed drops continue using the existing verified-record workflow.
+- Use /fbnpc status for per-event counts and unreadable payloads, /fbnpc history 10 for source/event/zone and exact captured dialogue, and /fbtracker auras for live aura IDs. Alliance live timing and exact in-game delivery still require testing. Onyxia custom configuration, Horde announcement rules and compact buff timers are unchanged.
+
+
+## 0.1.5.5 Beta — Persistent Alliance capture
+- NPC messages and captured fresh auras are saved per character, realm, faction and buff. Evidence survives zone changes, taxi travel, normal logout and /reload. A capture may be paused, resumed or saved from anywhere after obtaining both required pieces of evidence.
+- Start / Resume does not erase earlier messages. /fbsetup pause (or cancel) pauses without deleting evidence; select the appropriate buff and use View Captured Data or Save Configuration even when no capture is running.
+- To intentionally erase the selected buff's stored capture, use /fbsetup clear capture confirm. A saved rule does not erase its evidence.
+- Aura scanning takes a fresh baseline on entering a zone/login; previous session expiry timestamps are never compared. Earlier fresh aura observations remain available for pairing with their original captured dialogue.
+- Includes the 0.1.5.4 Stormwind Crier fixes. Live testing of Alliance announcements and SavedVariables across travel is still needed.
